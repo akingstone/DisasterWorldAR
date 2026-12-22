@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DisasterWorld AR</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+  <!-- Startseite: Die Kamera startet erst nach einem Klick -->
+  <main id="startPage" class="page">
+    <div class="page-inner">
+      <h1>DisasterWorld AR</h1>
+      <p>Halte das iPad schräg über das Spielbrett. Der Roboter fährt euer Programm auf dem Brett ab.</p>
+      <div class="button-row">
+        <button id="btnCamera" class="primary">Kamera starten</button>
+        <button id="btnTest">Ohne Kamera testen</button>
+      </div>
+      <p id="cameraError" class="error" role="alert" hidden></p>
+      <p class="note">Das Kamerabild bleibt auf deinem Gerät und wird nirgendwohin übertragen.</p>
+
+      <h2>Stand: Grundgerüst</h2>
+      <ul class="status-list">
+        <li>✓ Kamerabild anzeigen</li>
+        <li>✓ Feldraster über das Brett legen (Ecken antippen)</li>
+        <li>✓ Musterlösung einer Mission abspielen</li>
+        <li>○ Brett automatisch über Marker erkennen</li>
+        <li>○ Code-Würfel scannen und eigene Programme abspielen</li>
+        <li>○ Klimafolgen, Zukunftswelt und 3D-Figuren</li>
+      </ul>
+    </div>
+  </main>
+
+  <!-- AR-Ansicht: Bild mit Zeichnung darüber, darunter die Bedienleiste -->
+  <section id="arPage" hidden>
+    <div class="stage">
+      <video id="video" playsinline muted hidden></video>
+      <canvas id="testBoard" hidden></canvas>
+      <canvas id="overlay"></canvas>
+    </div>
+
+    <div class="bar">
+      <p id="message" role="status" aria-live="polite"></p>
+      <div class="button-row">
+        <button id="btnPlay" class="primary" disabled>▶ Abspielen</button>
+        <button id="btnStep" disabled>⏭ Einzelschritt</button>
+        <button id="btnPause" disabled>⏸ Pause</button>
+        <button id="btnReset" disabled>↺ Zur Basis</button>
+        <button id="btnCorners">Ecken neu antippen</button>
+        <button id="btnClose">Beenden</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Spiel: Daten und Regeln (gleich in DisasterWorldWeb) -->
+  <script src="js/shared/map.js"></script>
+  <script src="js/shared/heroes.js"></script>
+  <script src="js/shared/rules.js"></script>
+  <script src="js/shared/commands.js"></script>
+  <script src="js/shared/engine.js"></script>
+  <script src="js/shared/missions/bruecke-bauen.js"></script>
+  <script src="js/shared/missions.js"></script>
+
+  <!-- AR: vom Kamerabild zum Feldraster -->
+  <script src="js/camera.js"></script>
+  <script src="js/detect.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/overlay.js"></script>
+
+  <!-- Ablauf -->
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
