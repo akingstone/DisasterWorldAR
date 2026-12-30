@@ -73,10 +73,3 @@ cp -R ../DisasterWorldWeb/js/shared/ js/shared/
 ```
 
 Kommt eine neue Mission dazu, braucht auch die `index.html` hier eine neue `<script>`-Zeile.
-
-## Veröffentlichen mit GitHub Pages
-
-1. In GitHub Desktop: **File → Add Local Repository**, den Ordner auswählen, dann **Publish repository**.
-   Den Haken bei „Keep this code private“ entfernen, denn Pages gibt es im kostenlosen Konto nur für öffentliche Repositories.
-2. Auf github.com: **Settings → Pages → Deploy from a branch → `main` / `(root)` → Save**.
-3. Nach ein bis zwei Minuten ist die Seite unter `https://<Benutzername>.github.io/DisasterWorldAR/` erreichbar.
