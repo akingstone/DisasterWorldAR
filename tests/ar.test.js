@@ -67,15 +67,28 @@ test("Marker-Nummern der Würfel passen in beide Richtungen", () => {
   });
 });
 
-test("Das Beispiel löst die Vorführ-Mission mit jeder Figur, und A1 bis B2 wird besser", () => {
+test("Das Beispiel löst die Kurzfassung mit jeder Figur, und A1 bis B2 wird besser", () => {
   Heroes.forEach((hero, nr) => {
-    Game.entry = ArMissions[0];
+    Game.entry = ArMissions.find(({ id }) => id === "demo");
     Game.start();
     assert.strictEqual(Game.useProgram(nr, Game.example()), null);
     assert.strictEqual(Engine.apply(Game.state, { type: "turn", robot: 0, program: Game.program() }), null);
     assert.strictEqual(Game.state.status, "won", hero.name);
   });
   assert.deepStrictEqual(Array.from(World.improvedBy(Game.mission())[0].fields), ["A1", "B1", "A2", "B2"]);
+});
+
+test("Mission 1: Die drei vorbereiteten Programme lösen sie, auch über „Beispiel laden“", () => {
+  Game.entry = ArMissions[0];
+  Game.start();
+  for (const robot of [0, 1, 2]) {
+    Game.active = robot;
+    const program = Game.example();
+    assert.deepStrictEqual(Array.from(program), Array.from(Commands.codes(Game.entry.examples[robot])));
+    assert.strictEqual(Engine.apply(Game.state, { type: "turn", robot, program }), null);
+  }
+  assert.strictEqual(Game.state.status, "won");
+  assert.strictEqual(Game.state.day, 1);
 });
 
 test("Alle angebotenen Missionen starten", () => {

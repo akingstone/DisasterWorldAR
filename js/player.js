@@ -85,7 +85,7 @@ const Player = {
     if (!next) return "Alle Roboter waren heute dran. Beendet den Tag.";
     Game.active = next.id;
     this.current = null;
-    return `Jetzt ist ${Game.hero().name} dran.`;
+    return `Jetzt ist ${Game.hero().name} dran.${Game.program().length ? " Das Programm liegt schon bereit." : ""}`;
   },
 
   /* Welche Karten dreht man jetzt auf dem echten Brett um, welche nimmt man weg? */

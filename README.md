@@ -17,13 +17,22 @@ im Repository unter **Settings → Pages** bei „Branch“ `main` wählen und s
 ## So läuft die Vorführung
 
 1. Grundbrett hinlegen, die Cluster-Karten liegen mit der kaputten Seite oben.
-2. Seite öffnen, „Vorführung: Fabrik reparieren“ wählen, **Kamera starten**.
-3. Diese 14 Würfel ins Raster einer beliebigen Figur legen:
-   Umdrehen, Zwei Felder, Rechts drehen, Vorwärts, Bergen, Material, Wenn, Prüfen, Technik, Gefunden?, Dann, Vorwärts, Reparieren, Ende.
-4. **Würfel fotografieren**, iPad über das Raster halten, weißer Knopf, prüfen, übernehmen.
-5. iPad schräg vor das Brett stellen, **Ausführen**. Am Ende die Karte A1 bis B2 umdrehen.
+2. Seite öffnen, „1 · Fabrik reparieren“ ist schon gewählt, **Kamera starten**.
+3. Die drei Programme nacheinander in die Raster legen und jedes mit **Würfel fotografieren** einlesen:
 
-Falls etwas schiefgeht: Falsch gelesene Würfel lassen sich antippen und ändern. **Beispiel laden** legt das Programm ohne Foto ein.
+   | Roboter | Aufgabe | Würfel |
+   | --- | --- | --- |
+   | Kim (6) | räumt die Trümmer weg | Umdrehen, Zwei Felder, Rechts drehen, Vorwärts, Bergen, Material |
+   | Louis (15) | bringt Baumaterial | Umdrehen, Vorwärts, Links drehen, Vorwärts, Links drehen, Vorwärts, Sammeln, Material, Umdrehen, Zwei Felder, Rechts drehen, Zwei Felder, Vorwärts, Abladen, Material |
+   | Maisel (16) | bringt Baumaterial und repariert | wie Louis, danach Reparieren |
+
+4. Oben über den Würfeln **Kim** antippen, iPad schräg vor das Brett stellen, **Ausführen**. Danach Louis, dann Maisel.
+5. Am Ende die Karte A1 bis B2 umdrehen.
+
+Liegen alle drei Programme gleichzeitig, braucht man 26 grüne Bewegungs-Würfel, ein Satz hat 25. Wer nach jedem Foto abräumt, kommt mit 11 grünen aus.
+Reserve, wenn die Zeit knapp ist: „Kurzfassung“ mit 1 Roboter und 14 Würfeln (Reihenfolge in `js/demo-mission.js`, `example`).
+
+Falls etwas schiefgeht: Falsch gelesene Würfel lassen sich antippen und ändern. **Beispiel laden** legt ein passendes Programm ohne Foto ein.
 Oben links steht, wie viele Marker die Kamera gerade erkennt. **Testbild speichern** sichert das Kamerabild ohne Zeichnung.
 
 ## Am Computer testen
@@ -35,14 +44,14 @@ Das geht auch per Doppelklick auf `index.html`.
 node --test
 ```
 
-prüft die Kamera-Mathematik, das Lesen des Rasters und ob das Beispiel die Vorführ-Mission löst.
+prüft die Kamera-Mathematik, das Lesen des Rasters und ob die Beispiele ihre Missionen lösen.
 
 ## Aufbau
 
 | Pfad | Inhalt |
 | --- | --- |
 | `js/app.js` | Ablauf der Seite, Bildschleife, Zoom auf das Brett, Knöpfe |
-| `js/demo-mission.js` | Mission für die Vorführung und Liste der angebotenen Missionen |
+| `js/demo-mission.js` | Kurzfassung von Mission 1, Beispielprogramme und Liste der angebotenen Missionen |
 | `js/camera.js` | Kamera starten und beenden, Fehlertexte |
 | `js/detect.js` | Marker finden und deuten: Brett und Programmierraster |
 | `js/geometry.js` | Mathematik: Blatt → Kamerabild, dazu die Höhe über dem Blatt |

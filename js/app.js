@@ -172,6 +172,7 @@ const App = {
     const isBoard = this.mode === "board";
     const canEdit = isBoard ? Game.isFree() : true;
     ProgramView.draw(this.mode === "live" ? [] : isBoard ? Game.program() : Photo.program, isBoard ? Player.current : null, canEdit);
+    this.drawRobots();
     const isOver = state.status !== "playing" && state.robots.length > 1;
     const isReady = Game.program().length > 0 && !isOver && (!Game.robot().moved || state.robots.length === 1);
     $("btnPlay").disabled = $("btnStep").disabled = Player.running || !isReady;
@@ -184,6 +185,25 @@ const App = {
       item.textContent = `${state.tasks[task.id] ? "✓" : "○"} ${Missions.text(task.text, state)}`;
       return item;
     }));
+  },
+
+  /* Bei mehreren Robotern: antippen, um das Programm zu sehen oder zu ändern */
+  drawRobots() {
+    const { robots, status } = Game.state;
+    $("robots").replaceChildren(...(robots.length === 1 || this.mode !== "board" ? [] : robots.map((robot) => {
+      const button = document.createElement("button");
+      const count = Game.programs[robot.id].length;
+      button.textContent = `${Game.hero(robot).name} · ${robot.moved ? "✓ gefahren" : count ? `${count} Würfel` : "noch kein Programm"} · ⚡${robot.energy}`;
+      button.style.background = Game.hero(robot).color;
+      button.setAttribute("aria-pressed", robot.id === Game.active);
+      button.disabled = robot.moved || !Game.isFree() || status !== "playing";
+      button.addEventListener("click", () => {
+        Game.active = robot.id;
+        Player.current = null;
+        this.redraw();
+      });
+      return button;
+    })));
   },
 
   say(text, isBad = false) {

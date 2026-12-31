@@ -14,9 +14,9 @@ const Game = {
 
   /* Von vorn, die Programme bleiben liegen */
   restart() {
-    const { programs, active } = this;
+    const { programs } = this;
     this.start(this.state.robots.map(({ hero }) => hero));
-    Object.assign(this, { programs, active });
+    this.programs = programs;
   },
 
   mission() { return Missions.byId(this.state.missionId); },
@@ -38,13 +38,24 @@ const Game = {
     return null;
   },
 
-  /* Ein Programm, das zur Mission passt: das Beispiel der Vorführung oder ein Lösungsvorschlag */
+  /* Lösen die vorbereiteten Programme die Mission noch, wenn ab jetzt alle übrigen Roboter ihnen folgen? */
+  examplesWork() {
+    if (!this.entry.examples) return false;
+    const trial = Engine.copy(this.state);
+    for (const robot of this.state.robots.filter(({ moved }) => !moved)) {
+      if (Engine.apply(trial, { type: "turn", robot: robot.id, program: Commands.codes(this.entry.examples[robot.id]) })) return false;
+    }
+    return trial.status === "won";
+  },
+
+  /* Ein Programm, das zur Mission passt: ein vorbereitetes Beispiel oder ein Lösungsvorschlag */
   example() {
     const { example } = this.mission();
     if (example) {
       if (this.hasStarted()) this.restart();
       return Commands.codes(example);
     }
+    if (this.examplesWork()) return Commands.codes(this.entry.examples[this.active]);
     return Planner.suggest(Engine.copy(this.state), this.active);
   },
 };
