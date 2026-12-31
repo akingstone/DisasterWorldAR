@@ -1,75 +1,81 @@
 # DisasterWorld AR
 
-iPad-Begleiter zum Brettspiel **DisasterWorld**. Die Kamera zeigt das Spielbrett,
-und ein Roboter fährt das Programm aus Code-Würfeln darauf Schritt für Schritt ab.
+iPad-Begleiter zum Brettspiel **DisasterWorld**: Code-Würfel ins Programmierraster legen, mit dem iPad fotografieren,
+und der Roboter fährt das Programm im Kamerabild auf dem gedruckten Spielbrett ab.
 
 Die reine Web-Version ohne Brett liegt im Repository `DisasterWorldWeb`.
 
-**Stand: Grundgerüst.** Die Marker-Erkennung ist noch nicht gebaut.
+**Stand 31.12.2026: erste Fassung zum Testen auf dem iPad.** Geprüft ist sie bisher nur mit nachgestellten Kamerabildern
+aus den Druckblättern, noch nicht mit einer echten Kamera.
 
-## Was geht, was fehlt
+## Auf dem iPad starten
 
-| Stufe | Inhalt | Stand |
-| --- | --- | --- |
-| 0 | Test: Welche Markergröße erkennt das iPad zuverlässig? | offen, zuerst machen |
-| 1 | Brett erkennen, Feldraster einblenden | Raster ja, Ecken tippt man noch von Hand an |
-| 2 | Programm Schritt für Schritt abspielen | nur die Musterlösung von „Brücke bauen“ |
-| 3 | Code-Würfel scannen | offen |
-| 4 | Klimafolgen, Zukunftswelt, 3D-Figuren | offen |
+Die Kamera funktioniert nur auf einer `https://`-Seite. Der einfachste Weg ist GitHub Pages:
+im Repository unter **Settings → Pages** bei „Branch“ `main` wählen und speichern. Nach ein paar Minuten liegt die Seite unter
+`https://akingstone.github.io/DisasterWorldAR/`. Jeder Push aktualisiert sie.
 
-Solange die Marker fehlen, bleibt das Raster nur richtig liegen, wenn das iPad ruhig steht.
-Nach dem Bewegen „Ecken neu antippen“.
+## So läuft die Vorführung
 
-## Lokal testen
+1. Grundbrett hinlegen, die Cluster-Karten liegen mit der kaputten Seite oben.
+2. Seite öffnen, „Vorführung: Fabrik reparieren“ wählen, **Kamera starten**.
+3. Diese 14 Würfel ins Raster einer beliebigen Figur legen:
+   Umdrehen, Zwei Felder, Rechts drehen, Vorwärts, Bergen, Material, Wenn, Prüfen, Technik, Gefunden?, Dann, Vorwärts, Reparieren, Ende.
+4. **Würfel fotografieren**, iPad über das Raster halten, weißer Knopf, prüfen, übernehmen.
+5. iPad schräg vor das Brett stellen, **Ausführen**. Am Ende die Karte A1 bis B2 umdrehen.
 
-Die Kamera funktioniert nur über `https://` oder `http://localhost`, nicht per Doppelklick auf `index.html`.
+Falls etwas schiefgeht: Falsch gelesene Würfel lassen sich antippen und ändern. **Beispiel laden** legt das Programm ohne Foto ein.
+Oben links steht, wie viele Marker die Kamera gerade erkennt. **Testbild speichern** sichert das Kamerabild ohne Zeichnung.
+
+## Am Computer testen
+
+**Ohne Kamera testen** zeigt ein gezeichnetes Brett. Unter „Würfel fotografieren“ lässt sich dort ein Foto des Rasters laden.
+Das geht auch per Doppelklick auf `index.html`.
 
 ```
-cd DisasterWorldAR
-python3 -m http.server 8000
+node --test
 ```
 
-Dann `http://localhost:8000` öffnen. **„Ohne Kamera testen“** zeigt ein gezeichnetes Brett,
-damit lässt sich alles außer der Kamera am Mac ausprobieren.
+prüft die Kamera-Mathematik, das Lesen des Rasters und ob das Beispiel die Vorführ-Mission löst.
 
 ## Aufbau
 
 | Pfad | Inhalt |
 | --- | --- |
-| `index.html` | Seitengerüst: Startseite und AR-Ansicht |
-| `css/app.css` | Gestaltung |
-| `js/app.js` | Ablauf: Bildquelle wählen, Ecken antippen, Knöpfe |
+| `js/app.js` | Ablauf der Seite, Bildschleife, Zoom auf das Brett, Knöpfe |
+| `js/demo-mission.js` | Mission für die Vorführung und Liste der angebotenen Missionen |
 | `js/camera.js` | Kamera starten und beenden, Fehlertexte |
-| `js/detect.js` | **Platzhalter** für die Marker-Erkennung |
-| `js/board.js` | Umrechnen zwischen Feld („E7“) und Bildpunkt |
-| `js/overlay.js` | Zeichnen über dem Bild: Raster, Hindernisse, Roboter |
-| `js/player.js` | Programm abspielen, Pause, Einzelschritt |
-| `js/shared/` | Karte, Regeln, Würfel, Spiellogik und Missionen (siehe unten) |
-
-So arbeiten die Dateien zusammen:
+| `js/detect.js` | Marker finden und deuten: Brett und Programmierraster |
+| `js/geometry.js` | Mathematik: Blatt → Kamerabild, dazu die Höhe über dem Blatt |
+| `js/board.js` | Wo liegt gerade welches Feld? |
+| `js/world.js` | Felder und Cluster zeichnen, wie auf den gedruckten Karten |
+| `js/ground.js` | Was flach auf dem Brett liegt: Weg, Blickrichtung, verbesserte Cluster |
+| `js/figures.js` | Was auf dem Brett steht: Roboter, Trümmer, Fabrik, Bäume |
+| `js/game.js`, `js/player.js` | Laufende Mission, Programm abspielen |
+| `js/program-view.js`, `js/photo.js` | Programm als Würfelreihe, Foto aufnehmen und prüfen |
+| `js/shared/` | Spielregeln, Karte und Missionen, Kopie aus `DisasterWorldWeb` |
+| `js/druck/` | Marker-Nummern und Kartenzustände, Kopie aus der Quelle der Druckblätter |
+| `lib/js-aruco2/` | Bibliothek zur Marker-Erkennung (MIT-Lizenz) |
 
 ```
-camera.js  →  detect.js  →  board.js  →  overlay.js
-Kamerabild    Ecken finden   umrechnen     zeichnen
-                                              ↑
-              shared/engine.js  →  player.js ─┘
-              Spielregeln          abspielen
+camera.js  →  detect.js  →  board.js  →  ground.js, figures.js
+Kamerabild    Marker         umrechnen    zeichnen
+                                             ↑
+              shared/engine.js → player.js ──┘
 ```
 
-Jede Datei in `js/` legt genau ein Objekt an, das wie die Datei heißt: `Board.toImage()` steht in `board.js`.
-
-## Nächster Schritt
-
-Marker drucken und am iPad testen, dann `js/detect.js` füllen. Geplant ist die Bibliothek js-aruco2 (in einen Ordner `lib/`).
-`findBoardCorners()` soll die vier Kartenecken liefern, `readProgram()` die gelegten Würfel.
+Fast jede Datei in `js/` legt genau ein Objekt an, das wie die Datei heißt: `Board.spot()` steht in `board.js`.
 
 ## Gemeinsame Dateien mit DisasterWorldWeb
 
-Der Ordner `js/shared/` ist in beiden Repositories gleich. Geändert wird er in **DisasterWorldWeb** (dort gibt es Tests)
-und dann hierher kopiert. Wenn beide Ordner nebeneinander liegen, in `DisasterWorldAR`:
+`js/shared/` wird in **DisasterWorldWeb** geändert (dort gibt es die Tests) und dann hierher kopiert, im Ordner `DisasterWorldAR`:
 
 ```
 cp -R ../DisasterWorldWeb/js/shared/ js/shared/
 ```
 
-Kommt eine neue Mission dazu, braucht auch die `index.html` hier eine neue `<script>`-Zeile.
+Danach hier `node --test` starten. Kommt eine neue Datei dazu, braucht auch die `index.html` hier eine neue `<script>`-Zeile.
+
+## Was noch fehlt
+
+- Test mit echtem iPad, Brett und Würfeln
+- Missionen mit Entscheidungen ohne Würfel, Kapitel mit Spielstand, Mehrspieler

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>DisasterWorld AR</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/app.css">
@@ -13,64 +14,134 @@
   <main id="startPage" class="page">
     <div class="page-inner">
       <h1>DisasterWorld AR</h1>
-      <p>Halte das iPad schräg über das Spielbrett. Der Roboter fährt euer Programm auf dem Brett ab.</p>
+      <p>Legt ein Programm aus Code-Würfeln, fotografiert es und seht zu, wie der Roboter auf dem Spielbrett losfährt.</p>
+      <h2>Mission</h2>
+      <div id="missionList" class="mission-list"></div>
       <div class="button-row">
         <button id="btnCamera" class="primary">Kamera starten</button>
         <button id="btnTest">Ohne Kamera testen</button>
       </div>
       <p id="cameraError" class="error" role="alert" hidden></p>
       <p class="note">Das Kamerabild bleibt auf deinem Gerät und wird nirgendwohin übertragen.</p>
-
-      <h2>Stand: Grundgerüst</h2>
-      <ul class="status-list">
-        <li>✓ Kamerabild anzeigen</li>
-        <li>✓ Feldraster über das Brett legen (Ecken antippen)</li>
-        <li>✓ Musterlösung einer Mission abspielen</li>
-        <li>○ Brett automatisch über Marker erkennen</li>
-        <li>○ Code-Würfel scannen und eigene Programme abspielen</li>
-        <li>○ Klimafolgen, Zukunftswelt und 3D-Figuren</li>
-      </ul>
     </div>
   </main>
 
   <!-- AR-Ansicht: Bild mit Zeichnung darüber, darunter die Bedienleiste -->
   <section id="arPage" hidden>
-    <div class="stage">
-      <video id="video" playsinline muted hidden></video>
-      <canvas id="testBoard" hidden></canvas>
-      <canvas id="overlay"></canvas>
+    <div id="stage" class="stage">
+      <div id="view" class="view">
+        <video id="video" playsinline muted hidden></video>
+        <canvas id="testBoard" class="flat" hidden></canvas>
+        <canvas id="ground" class="flat"></canvas>
+        <canvas id="figures"></canvas>
+        <canvas id="photo" hidden></canvas>
+        <canvas id="photoMarks" hidden></canvas>
+      </div>
+      <div id="info" class="info">
+        <span id="infoText"></span>
+        <button id="btnShare" class="small">Testbild speichern</button>
+      </div>
+      <button id="btnShoot" class="shoot" aria-label="Foto machen" hidden></button>
     </div>
 
     <div class="bar">
       <p id="message" role="status" aria-live="polite"></p>
-      <div class="button-row">
-        <button id="btnPlay" class="primary" disabled>▶ Abspielen</button>
-        <button id="btnStep" disabled>⏭ Einzelschritt</button>
-        <button id="btnPause" disabled>⏸ Pause</button>
-        <button id="btnReset" disabled>↺ Zur Basis</button>
-        <button id="btnCorners">Ecken neu antippen</button>
+      <ol id="tasks" class="tasks"></ol>
+      <div id="program" class="program" aria-label="Programm"></div>
+      <div class="button-row" data-mode="board">
+        <button id="btnPhoto" class="primary">📷 Würfel fotografieren</button>
+        <button id="btnPlay" class="primary">▶ Ausführen</button>
+        <button id="btnStep">⏭ Einzelschritt</button>
+        <button id="btnPause">⏸ Pause</button>
+        <button id="btnNight" hidden>🌙 Tag beenden</button>
+        <button id="btnReset">↺ Von vorn</button>
+        <button id="btnExample">Beispiel laden</button>
         <button id="btnClose">Beenden</button>
+      </div>
+      <div class="button-row" data-mode="live" hidden>
+        <button id="btnBack">Zurück zum Brett</button>
+        <label class="button">Foto aus der Mediathek<input id="photoFile" type="file" accept="image/*"></label>
+      </div>
+      <div class="button-row" data-mode="check" hidden>
+        <button id="btnAccept" class="primary">✓ Programm übernehmen</button>
+        <button id="btnAgain">📷 Noch einmal</button>
+        <button id="btnCancel">Zurück zum Brett</button>
       </div>
     </div>
   </section>
 
-  <!-- Spiel: Daten und Regeln (gleich in DisasterWorldWeb) -->
+  <!-- Einen Würfel von Hand ändern -->
+  <dialog id="dieDialog">
+    <h2 id="dieTitle"></h2>
+    <div id="dieChoices"></div>
+    <div class="button-row">
+      <button id="btnDieInsert">Davor einen Platz einfügen</button>
+      <button id="btnDieRemove">Würfel entfernen</button>
+      <button id="btnDieClose">Abbrechen</button>
+    </div>
+  </dialog>
+
+  <!-- Spiel: Daten und Regeln (kopiert aus DisasterWorldWeb) -->
   <script src="js/shared/map.js"></script>
   <script src="js/shared/heroes.js"></script>
+  <script src="js/shared/things.js"></script>
   <script src="js/shared/rules.js"></script>
   <script src="js/shared/commands.js"></script>
-  <script src="js/shared/engine.js"></script>
-  <script src="js/shared/missions/bruecke-bauen.js"></script>
+  <script src="js/shared/mission-tools.js"></script>
+  <script src="js/shared/missions/t1-bewegung.js"></script>
+  <script src="js/shared/missions/t2-aktion.js"></script>
+  <script src="js/shared/missions/t3-was.js"></script>
+  <script src="js/shared/missions/t4-bauen.js"></script>
+  <script src="js/shared/missions/t5-bedingung.js"></script>
+  <script src="js/shared/missions/t6-schleife.js"></script>
+  <script src="js/shared/missions/t7-schleife-bedingung.js"></script>
+  <script src="js/shared/missions/m01-fabrik.js"></script>
+  <script src="js/shared/missions/m02-wasserleitung.js"></script>
+  <script src="js/shared/missions/m03-gewaechshaus.js"></script>
+  <script src="js/shared/missions/m04-notunterkuenfte.js"></script>
+  <script src="js/shared/missions/ki1-reparieren.js"></script>
+  <script src="js/shared/missions/m05-solaranlage.js"></script>
+  <script src="js/shared/missions/m06-internet.js"></script>
+  <script src="js/shared/missions/m07-fruehwarnsystem.js"></script>
+  <script src="js/shared/missions/ki2-anlernen.js"></script>
+  <script src="js/shared/missions/m08-meer.js"></script>
+  <script src="js/shared/missions/m09-deiche.js"></script>
+  <script src="js/shared/missions/m10-handel.js"></script>
+  <script src="js/shared/missions/m11-medizin.js"></script>
+  <script src="js/shared/missions/m12-recycling.js"></script>
+  <script src="js/shared/missions/m13-begruenen.js"></script>
+  <script src="js/shared/missions/m14-sabotage.js"></script>
+  <script src="js/shared/missions/m15-rationslager.js"></script>
+  <script src="js/shared/missions/m16-frieden.js"></script>
+  <script src="js/shared/missions/ki4-regeln.js"></script>
+  <script src="js/shared/missions/m17-planet.js"></script>
   <script src="js/shared/missions.js"></script>
+  <script src="js/shared/actions.js"></script>
+  <script src="js/shared/disasters.js"></script>
+  <script src="js/shared/engine.js"></script>
+  <script src="js/shared/planner.js"></script>
 
-  <!-- AR: vom Kamerabild zum Feldraster -->
+  <!-- Aus den Druckblättern: Marker-Nummern und Aussehen der Karte -->
+  <script src="js/druck/marker-plan.js"></script>
+  <script src="js/druck/kartenzustaende.js"></script>
+  <script src="js/demo-mission.js"></script>
+
+  <!-- AR: vom Kamerabild zum Spielbrett -->
+  <script src="lib/js-aruco2/cv.js"></script>
+  <script src="lib/js-aruco2/aruco.js"></script>
+  <script src="js/geometry.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/detect.js"></script>
   <script src="js/board.js"></script>
-  <script src="js/overlay.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/ground.js"></script>
+  <script src="js/figures.js"></script>
 
   <!-- Ablauf -->
+  <script src="js/game.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/program-view.js"></script>
+  <script src="js/photo.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

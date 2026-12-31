@@ -1,87 +1,44 @@
-/* Umrechnen zwischen Spielfeld und Kamerabild.
-   Die Kamera sieht das Brett schräg, das Quadrat wird im Bild zum Viereck.
-   Eine Homographie beschreibt diese Verzerrung mit acht Zahlen. Vier Ecken reichen, um sie auszurechnen. */
+/* Das Spielbrett im Kamerabild: Wo liegt gerade welches Feld?
+   Maße in mm ab der linken oberen Ecke des Grundbretts (A4 quer), wie in den Druckblättern. */
 const Board = {
 
-  cornerNames: ["oben links (A1)", "oben rechts (L1)", "unten rechts (L12)", "unten links (A12)"],
+  width: 297, height: 210,
+  field: 20, gap: 5, pitch: 25,          // Feld 2 cm, Abstand 0,5 cm
+  left: 23.5, top: 30,                   // Ecke der Karte, mit halbem Abstand ringsum
+  keepFor: 2000,                         // so viele Millisekunden bleibt das Bild stehen, wenn eine Hand die Marker verdeckt
 
-  boardToImage: null,   // acht Zahlen: Brett → Bild
-  imageToBoard: null,   // acht Zahlen: Bild → Brett
+  corners: null,       // die vier Ecken des Bretts im Bild, geglättet
+  matrix: null,        // Homographie Brett → Bild
+  camera: null,        // dazu die Höhe, siehe geometry.js
+  count: 0,            // zuletzt erkannte Marker
+  seenAt: 0,
 
-  isReady() {
-    return this.boardToImage !== null;
-  },
+  isVisible() { return this.camera !== null; },
 
-  clear() {
-    this.boardToImage = null;
-    this.imageToBoard = null;
-  },
+  clear() { Object.assign(this, { corners: null, matrix: null, camera: null, count: 0 }); },
 
-  /* Vier Bildpunkte in der Reihenfolge von cornerNames.
-     Ergebnis: true, wenn sich daraus ein Raster berechnen lässt. */
-  setCorners(imageCorners) {
-    this.clear();
-    if (!this.isConvex(imageCorners)) return false;
-    const n = GameMap.size;
-    const boardCorners = [{ x: 0, y: 0 }, { x: n, y: 0 }, { x: n, y: n }, { x: 0, y: n }];
-    this.boardToImage = this.computeHomography(boardCorners, imageCorners);
-    this.imageToBoard = this.computeHomography(imageCorners, boardCorners);
-    return true;
-  },
-
-  /* Brettposition → Bildpunkt. (0, 0) ist die Ecke oben links, (0.5, 0.5) die Mitte von A1. */
-  toImage(x, y) {
-    return this.transform(this.boardToImage, x, y);
-  },
-
-  /* Bildpunkt → Feldname wie "E7" (außerhalb der Karte: "") */
-  fieldAt(imageX, imageY) {
-    const { x, y } = this.transform(this.imageToBoard, imageX, imageY);
-    return GameMap.toField(Math.floor(x), Math.floor(y));
-  },
-
-  /* ---------- Mathematik ---------- */
-
-  transform([a, b, c, d, e, f, g, h], x, y) {
-    const w = g * x + h * y + 1;
-    return { x: (a * x + b * y + c) / w, y: (d * x + e * y + f) / w };
-  },
-
-  /* Jedes Punktepaar liefert zwei Gleichungen, vier Paare also acht Gleichungen für acht Zahlen. */
-  computeHomography(from, to) {
-    const equations = [];
-    from.forEach(({ x, y }, i) => {
-      const target = to[i];
-      equations.push([x, y, 1, 0, 0, 0, -x * target.x, -y * target.x, target.x]);
-      equations.push([0, 0, 0, x, y, 1, -x * target.y, -y * target.y, target.y]);
-    });
-    return this.solve(equations);
-  },
-
-  /* Löst ein Gleichungssystem mit dem Gauß-Verfahren. Die letzte Spalte ist die rechte Seite. */
-  solve(rows) {
-    const n = rows.length;
-    for (let col = 0; col < n; col++) {
-      let best = col;
-      for (let row = col + 1; row < n; row++) {
-        if (Math.abs(rows[row][col]) > Math.abs(rows[best][col])) best = row;
-      }
-      [rows[col], rows[best]] = [rows[best], rows[col]];
-      for (let row = 0; row < n; row++) {
-        if (row === col) continue;
-        const factor = rows[row][col] / rows[col][col];
-        for (let k = col; k <= n; k++) rows[row][k] -= factor * rows[col][k];
-      }
+  /* Neue Marker aus dem Kamerabild. Kleines Zittern wird geglättet, einer echten Bewegung folgt das Brett sofort. */
+  update(markers, width, height, now) {
+    const found = Detect.findBoard(markers);
+    this.count = found ? found.count : 0;
+    if (!found) {
+      if (now - this.seenAt > this.keepFor) this.clear();
+      return;
     }
-    return rows.map((row, i) => row[n] / row[i]);
+    this.seenAt = now;
+    const sheet = [[0, 0], [this.width, 0], [this.width, this.height], [0, this.height]].map(([x, y]) => ({ x, y }));
+    const fresh = sheet.map(({ x, y }) => Geometry.transform(found.matrix, x, y));
+    const moved = this.corners ? Math.max(...fresh.map(({ x, y }, i) => Math.hypot(x - this.corners[i].x, y - this.corners[i].y))) / width : 1;
+    const share = moved > 0.012 ? 1 : 0.25;
+    this.corners = fresh.map(({ x, y }, i) => (share === 1 ? { x, y } : { x: this.corners[i].x + (x - this.corners[i].x) * share, y: this.corners[i].y + (y - this.corners[i].y) * share }));
+    this.matrix = Geometry.homography(sheet, this.corners);
+    this.camera = Detect.cameraFor(this.matrix, width, height);
   },
 
-  /* Im Uhrzeigersinn angetippt und keine Ecke nach innen geknickt? */
-  isConvex(corners) {
-    return corners.every((p, i) => {
-      const q = corners[(i + 1) % 4];
-      const r = corners[(i + 2) % 4];
-      return (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x) > 1;
-    });
+  /* Mitte eines Feldes ("C4") oder einer Leitung ("C2|D2") in mm */
+  spot(site) {
+    const fields = GameMap.fieldsOf(site).map((field) => GameMap.toPosition(field));
+    const middle = (key) => fields.reduce((sum, position) => sum + position[key] + 0.5, 0) / fields.length * this.pitch;
+    return { x: this.left + middle("x"), y: this.top + middle("y") };
   },
 };

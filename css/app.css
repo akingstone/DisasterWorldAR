@@ -5,7 +5,8 @@
   --panel: #1d3b4a;
   --ink: #ffffff;
   --muted: #b9c8d0;
-  --accent: #2f9c86;
+  --accent: #23806d;
+  --mark: #ffd400;
   --error: #ffb4a9;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--ink);
@@ -16,34 +17,68 @@ body { margin: 0; }
 [hidden] { display: none !important; }
 
 /* ---------- Knöpfe ---------- */
-button {
-  min-height: 48px; padding: 10px 18px; border-radius: 12px; border: 2px solid #ffffff80;
+button, .button {
+  min-height: 48px; padding: 10px 16px; border-radius: 12px; border: 2px solid #ffffff80;
   background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer;
   touch-action: manipulation;
 }
+.button { display: inline-flex; align-items: center; }
+.button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 button.primary { background: var(--accent); border-color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, .button:focus-within { outline: 3px solid var(--mark); outline-offset: 2px; }
+button.small { min-height: 32px; padding: 4px 10px; font-size: 13px; border-width: 1px; border-radius: 8px; }
 .button-row { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* ---------- Startseite ---------- */
 .page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-.page-inner { max-width: 560px; line-height: 1.5; }
+.page-inner { max-width: 620px; line-height: 1.5; }
 .page h1 { margin: 0 0 8px; font-size: 32px; }
-.page h2 { margin: 28px 0 8px; font-size: 18px; }
+.page h2 { margin: 24px 0 8px; font-size: 18px; }
 .note { color: var(--muted); font-size: 14px; }
 .error { color: var(--error); font-weight: 600; white-space: pre-line; }
-.status-list { list-style: none; margin: 0; padding: 0; }
+.mission-list { display: grid; gap: 8px; margin-bottom: 20px; }
+.mission-list button { text-align: left; font-weight: 400; background: var(--panel); border-color: transparent; }
+.mission-list strong { display: block; }
+.mission-list button[aria-pressed="true"] { border-color: var(--mark); }
 
 /* ---------- AR-Ansicht ----------
-   Bild und Zeichnung liegen genau übereinander und werden gleich eingepasst. */
+   #view hat genau die Form des Kamerabilds. Alles darin liegt deckungsgleich übereinander. */
 #arPage { position: fixed; inset: 0; display: flex; flex-direction: column; background: #000; }
-.stage { position: relative; flex: 1; min-height: 0; }
-#video, #testBoard, #overlay {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+.stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.view { position: absolute; transition: transform .6s ease; }
+#video, #figures, #photo, #photoMarks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flat { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.info {
+  position: absolute; left: 10px; top: calc(8px + env(safe-area-inset-top, 0px)); display: flex; gap: 10px; align-items: center;
+  padding: 4px 4px 4px 12px; border-radius: 10px; background: #12232cd9; font-size: 13px; font-variant-numeric: tabular-nums;
 }
-#overlay { touch-action: none; }
-.bar {
-  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: var(--bg);
+.shoot {
+  position: absolute; right: 24px; top: 50%; width: 88px; height: 88px; margin-top: -44px; border-radius: 50%;
+  background: #fff; border: 6px solid var(--accent); box-shadow: 0 0 0 4px #fff;
 }
-.bar p { margin: 0 0 8px; min-height: 1.4em; font-size: 17px; font-weight: 600; }
+.bar { padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
+.bar p { margin: 0 0 6px; min-height: 1.4em; font-size: 18px; font-weight: 600; }
+.bar p.bad { color: var(--error); }
+.tasks { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+.tasks .done { color: #8fe3a4; }
+
+/* ---------- Programm aus Würfeln ---------- */
+.program { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; max-height: 128px; overflow-y: auto; padding: 3px; }
+.program:empty { display: none; }
+.die {
+  min-height: 0; width: 62px; height: 56px; padding: 3px 2px; border: 2px solid transparent; border-radius: 9px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; line-height: 1.1; color: #fff; overflow: hidden;
+}
+.die b { font-size: 18px; line-height: 1.25; }
+.die.gap { background: #5a1f1a; border: 2px dashed var(--error); }
+.die.now { border-color: var(--mark); box-shadow: 0 0 0 2px var(--mark); }
+.die.failed { border-color: var(--error); }
+
+@media (prefers-reduced-motion: reduce) { .view { transition: none; } }
+
+dialog { max-width: 720px; border: 0; border-radius: 16px; background: var(--panel); color: var(--ink); padding: 18px 20px; }
+dialog::backdrop { background: #000a; }
+dialog h2 { margin: 0 0 12px; font-size: 20px; }
+.die-group { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.die-group .die { width: 92px; font-size: 12px; }

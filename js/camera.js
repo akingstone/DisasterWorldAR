@@ -2,6 +2,7 @@
 const Camera = {
 
   stream: null,
+  wakeLock: null,
 
   /* Startet die Rückkamera und zeigt sie im <video>-Element. */
   async start(video) {
@@ -11,15 +12,26 @@ const Camera = {
     }
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      // 4:3 zeigt mehr vom Brett als 16:9, und viele Bildpunkte helfen beim Lesen der kleinen Würfel-Marker
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1920 } },
     });
     video.srcObject = this.stream;
     await video.play();
+    this.keepAwake();
+  },
+
+  /* Der Bildschirm soll während des Spiels nicht ausgehen. Nicht jeder Browser kann das. */
+  async keepAwake() {
+    try {
+      this.wakeLock = await navigator.wakeLock.request("screen");
+    } catch { /* dann eben nicht */ }
   },
 
   stop(video) {
     if (this.stream) this.stream.getTracks().forEach((track) => track.stop());
     this.stream = null;
+    if (this.wakeLock) this.wakeLock.release();
+    this.wakeLock = null;
     video.srcObject = null;
   },
 
