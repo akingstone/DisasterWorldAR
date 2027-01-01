@@ -8,11 +8,11 @@ const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 const files = [...fs.readFileSync(path.join(root, "index.html"), "utf8").matchAll(/src="(js\/[^"]+|lib\/[^"]+)"/g)].map((match) => match[1]);
-const wanted = files.filter((file) => /shared|druck|lib|demo-mission|geometry|detect|pose|track|board|game|world/.test(file));
+const wanted = files.filter((file) => /shared|druck|lib|demo-mission|geometry|detect|pose|track|board|game|world|table|player/.test(file));
 const code = wanted.map((file) => fs.readFileSync(path.join(root, file), "utf8")).join("\n");
 global.document = { createElement: () => ({}) };
-const { Geometry, Detect, Pose, Track, MarkerPlan, Board, Game, Engine, Commands, Heroes, ArMissions, Missions, World } = vm.runInThisContext(
-  `(function () { ${code}\nreturn { Geometry, Detect, Pose, Track, MarkerPlan, Board, Game, Engine, Commands, Heroes, ArMissions, Missions, World }; }).call({})`);
+const { Geometry, Detect, Pose, Track, MarkerPlan, Board, Game, Engine, Commands, Heroes, ArMissions, Missions, World, BoardPlans, Table, Player, Progress, GameMap } = vm.runInThisContext(
+  `(function () { ${code}\nreturn { Geometry, Detect, Pose, Track, MarkerPlan, Board, Game, Engine, Commands, Heroes, ArMissions, Missions, World, BoardPlans, Table, Player, Progress, GameMap }; }).call({})`);
 
 const [width, height] = [1920, 1440];
 /* Schräger Blick auf ein A4-Blatt */
@@ -185,4 +185,127 @@ test("Farbiger Würfel ohne lesbaren Marker wird gemeldet, leere Plätze nicht",
   const raster = Detect.readRaster(markers, w, h, Track.gray(pixels), pixels);
   assert.deepStrictEqual(Array.from(raster.unread), [3]);
   assert.deepStrictEqual(Array.from(raster.program), [null, null, null, null]);
+});
+
+/* ---------- Begleiter für den echten Tisch ---------- */
+
+/* Spielt ein Programm ohne Wartezeit und merkt sich alles, was die App dabei sagt */
+const watch = (action) => {
+  const said = [];
+  Player.onChange = (message) => said.push(message);
+  const timeout = global.setTimeout;
+  let waiting = null;
+  global.setTimeout = (next) => { waiting = next; return 0; };
+  action();
+  for (let i = 0; i < 200 && (waiting || Player.isWaiting()); i++) {
+    const next = waiting || (() => Player.confirm());
+    waiting = null;
+    next();
+  }
+  global.setTimeout = timeout;
+  return said;
+};
+const begin = (id) => {
+  Game.entry = ArMissions.find((entry) => entry.id === id);
+  Game.start();
+  Player.reset();
+  Table.settle(Game.state);
+};
+const texts = (said) => said.flatMap(({ lines }) => Array.from(lines));
+
+test("Aufbau von Mission 1 nennt alles, was auf den Tisch gehört", () => {
+  begin("m01");
+  const steps = Table.setupSteps(Game.state, true);
+  assert.deepStrictEqual(Array.from(steps, ({ title }) => title), ["iPad aufstellen", "Cluster-Karten", "Hindernisse", "Material und Marker", "Figuren", "Energie", "Programmieren"]);
+  const all = texts(steps).join(" ");
+  for (const text of ["Legt die 14 Cluster-Karten", "C3 bis D4", "Trümmer auf A2", "Geröll auf D2", "Legt 2 Baumaterial auf C5", "Kim, Louis und Maisel auf C4, Blick nach Osten", "je 9 Energiesteine", "Bewegung, Aktion, Was und Bauen"]) assert.ok(all.includes(text), `${text} fehlt in: ${all}`);
+});
+
+test("Alle angebotenen Missionen haben einen Aufbau", () => {
+  for (const { id } of ArMissions) {
+    begin(id);
+    for (const { title, lines } of Table.setupSteps(Game.state, false)) assert.ok(title && lines.length > 0 && !lines.join("").includes("undefined"), id);
+  }
+});
+
+test("Prüfen ändert nichts, Ausführen hält an, bis die Figur nachgezogen ist", () => {
+  begin("m01");
+  for (const robot of [0, 1, 2]) {
+    Game.active = robot;
+    Game.programs[robot] = Array.from(Commands.codes(Game.entry.examples[robot]));
+    const before = JSON.stringify(Game.state);
+    const trial = watch(() => Player.check());
+    assert.strictEqual(trial[trial.length - 1].title, "Das Programm läuft ohne Fehler durch");
+    assert.strictEqual(JSON.stringify(Game.state), before);
+    const said = texts(watch(() => Player.play()));
+    if (robot === 0) {
+      assert.ok(said.includes("Zieht Kim auf A3, Blick nach Norden."), said.join("\n"));
+      assert.ok(said.includes("Nehmt Trümmer von A2 weg."));
+    }
+    if (robot === 2) assert.ok(["A2", "Maisel"].every((from) => said.includes(`Nehmt 1 Baumaterial von ${from} weg, das ist jetzt verbaut.`)), said.join("\n"));
+    assert.ok(!Table.chores(Game.state).length, "Tisch und Spielstand sind gleich");
+  }
+  assert.strictEqual(Game.state.status, "won");
+  assert.strictEqual(Progress.pointText(Progress.points(Game.state)), "3 Gruppenpunkte (2 + 1)");
+});
+
+test("Ein Fehler nennt den Würfel, ohne dass etwas im Spiel passiert", () => {
+  begin("m01");
+  Game.programs[0] = Array.from(Commands.codes("vor vor um vor2 vor2 bergen material"));
+  let said = watch(() => Player.check());
+  assert.match(said[said.length - 1].title, /Würfel 6 bis 7/);
+  assert.ok(said[said.length - 1].isBad);
+  Game.programs[0] = Array.from(Commands.codes("vor bergen vor"));
+  said = watch(() => Player.check());
+  assert.strictEqual(Player.current.index, 1);
+  assert.strictEqual(Game.state.turn, null);
+});
+
+test("Die Probe verrät nicht, was unter einem verdeckten Marker liegt", () => {
+  begin("demo");
+  Game.programs[0] = Array.from(Game.example());
+  const said = watch(() => Player.check());
+  assert.strictEqual(said[said.length - 1].title, "Bis hierher passt alles");
+});
+
+test("Mit einem Roboter wird nach einem Fehlversuch zurückgebaut", () => {
+  begin("demo");
+  Game.programs[0] = Array.from(Commands.codes("um vor2 rechts vor bergen material"));
+  const said = texts(watch(() => Player.play()));
+  assert.ok(said.includes("Legt Trümmer auf A2."), said.join("\n"));
+  assert.ok(!Table.chores(Game.state).length);
+});
+
+test("Nach der Nacht stimmen Uhr und Energie", () => {
+  begin("m01");
+  for (const robot of [0, 1, 2]) {
+    Game.active = robot;
+    Game.programs[robot] = Array.from(Commands.codes("um"));
+    watch(() => Player.play());
+  }
+  const said = texts(watch(() => Player.night()));
+  assert.ok(said.includes("Stellt die Katastrophen-Uhr auf 3."), said.join("\n"));
+  assert.ok(said.some((line) => line.startsWith("Gebt Kim, Louis und Maisel je")), said.join("\n"));
+});
+
+test("Das große Klappbrett wird an seinen Markern von selbst erkannt", () => {
+  const plan = BoardPlans[1];
+  const [w, h] = [1280, 960];
+  const shape = new Pose(plan.width, plan.height);
+  const flat = [[50, 30], [380, 30], [380, 250], [50, 250]].map(([x, y]) => ({ x, y }));
+  const camera = shape.camera(shape.fromMatrix(Geometry.homography(flat, [{ x: 330, y: 250 }, { x: 950, y: 250 }, { x: 1110, y: 720 }, { x: 170, y: 720 }]), w, h), w, h);
+  const markers = plan.markers.map(({ id, ...place }) => ({ id, corners: Track.square(place).map(({ x, y }) => Geometry.project(camera, x, y)) }));
+  const { grow } = Track;
+  Track.grow = (gray, found) => found;
+  Board.clear();
+  const found = Board.discover({ width: w, height: h }, () => markers);
+  Track.grow = grow;
+  assert.ok(found && Board.plan === plan && Board.width === 430);
+  // Feld A1 beginnt bei mapLeft, mapTop
+  assert.deepStrictEqual([Board.spot("A1").x - 10, Board.spot("A1").y - 10], [MarkerPlan.bigBoard.mapLeft, MarkerPlan.bigBoard.mapTop]);
+  const { x, y } = Board.spot("C4");
+  const [p, q] = [Geometry.project(Board.shape.camera(Board.exact, w, h), x, y), Geometry.project(camera, x, y)];
+  assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 1);
+  Board.use(BoardPlans[0]);
+  Board.clear();
 });

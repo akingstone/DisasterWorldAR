@@ -20,15 +20,22 @@ const MissionVorfuehrung = {
 
 /* Diese Missionen bietet die AR-Seite an, die erste ist vorausgewählt.
    examples = ein Programm je Roboter, in dieser Reihenfolge ausgeführt lösen sie die Mission an einem Tag
-   anyHero  = die Figur bestimmt das fotografierte Raster */
+   anyHero  = die Figur bestimmt das fotografierte Raster
+   progress = je Aufgabe [geschafft, gesamt] für die Fortschrittsanzeige */
 Missions.list.push(MissionVorfuehrung);
 const ArMissions = [
   { id: "m01", robots: [0, 1, 2], rules: {}, examples: [
     "um vor2 rechts vor bergen material",
     "um vor links vor links vor sammeln material um vor2 rechts vor2 vor abladen material",
     "um vor links vor links vor sammeln material um vor2 rechts vor2 vor abladen material reparieren",
-  ] },
-  { id: "t1", robots: [0, 1, 2], rules: { clockOn: false } },
+  ], progress: {
+    "1.1": (s) => [MissionFabrik.ruins.slice(0, s.amounts.rubble).filter((at) => MissionTools.isFree(s, at)).length, s.amounts.rubble],
+    "1.2": (s) => [MissionTools.delivered(s, "A2", "baumaterial"), s.amounts.material],
+    "1.3": (s) => [MissionFabrik.repaired(s), s.amounts.repairs],
+  } },
+  { id: "t1", robots: [0, 1, 2], rules: { clockOn: false }, progress: {
+    "T1.1": (s) => [TutorialBewegung.goals(s.robots.length).filter((goal) => s.robots.some(({ at }) => at === goal)).length, s.robots.length],
+  } },
   { id: "t5", robots: [0, 1, 2], rules: { clockOn: false } },
   { id: "demo", robots: [2], anyHero: true, rules: { startEnergy: 9, clockOn: false } },
 ];

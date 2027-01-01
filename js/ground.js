@@ -6,34 +6,54 @@ const Ground = {
   flat: document.createElement("canvas"),
   lastPicture: "",
 
-  setUp() {
-    this.flat.width = Board.width * this.resolution;
-    this.flat.height = Board.height * this.resolution;
-    Mesh.setUp(document.getElementById("ground"));
-  },
+  setUp() { Mesh.setUp(document.getElementById("ground")); },
 
-  /* view = Ausschnitt { scale, x, y }, siehe figures.js. board = Mission, deren Brett mitgezeichnet wird (Test ohne Kamera) */
-  show(state, active, improved, reveal, view, board) {
-    this.draw(state, active, improved, reveal, board);
+  /* view = Ausschnitt { scale, x, y }, scene = was zu sehen ist, siehe App.scene() */
+  show(scene, view) {
+    this.draw(scene);
     Mesh.draw(Board.camera, view);
   },
 
-  /* improved = [{ fields, state }], reveal = so weit ist die Verwandlung (0 bis 1) */
-  draw(state, active, improved, reveal, board) {
-    const picture = JSON.stringify([state, active, improved, reveal, board && board.id]);
+  draw(scene) {
+    const picture = JSON.stringify([scene, Board.width, scene.cards && Math.round(this.pulse() * 12)]);
     if (picture === this.lastPicture) return;            // nur neu zeichnen, wenn sich etwas geändert hat
     this.lastPicture = picture;
+    this.resolution = Math.min(6, 1800 / Board.width);
+    Object.assign(this.flat, { width: Board.width * this.resolution, height: Board.height * this.resolution });
     const ctx = this.flat.getContext("2d");
     ctx.setTransform(this.resolution, 0, 0, this.resolution, 0, 0);
-    ctx.clearRect(0, 0, Board.width, Board.height);
-    if (board) World.drawBoard(ctx, board);
-    for (const cluster of improved) this.drawImproved(ctx, cluster, reveal);
-    if (state.status === "playing") {
-      for (const field of this.openSites(state)) this.frame(ctx, field, "#ffd400", [3, 2]);
-      this.drawGaze(ctx, state, state.robots[active]);
-    }
-    for (const robot of state.robots) this.drawTrail(ctx, robot);
+    if (scene.drawsBoard) World.drawBoard(ctx, Game.mission());
+    for (const cluster of scene.cards || []) this.drawCard(ctx, cluster);
+    for (const cluster of scene.improved || []) this.drawImproved(ctx, cluster, scene.reveal);
+    if (scene.map) this.drawMapFrame(ctx);
+    for (const field of scene.openSites || []) this.frame(ctx, field, "#ffd400", [3, 2]);
+    if (scene.gaze) this.drawGaze(ctx, scene.gaze);
+    if (scene.trail) this.drawTrail(ctx, scene.trail);
+    for (const place of scene.places || []) this.drawPlace(ctx, place);
+    if (scene.failedAt) this.frame(ctx, scene.failedAt, "#ff3b2f", [], 2.2);
     Mesh.load(this.flat);
+  },
+
+  /* Schwillt zwischen 0 und 1 auf und ab */
+  pulse() { return 0.5 - 0.5 * Math.cos(performance.now() / 1000 * Math.PI); },
+
+  /* So soll die Karte hier liegen: blendet sich langsam ein und aus, damit man sie mit der echten vergleichen kann */
+  drawCard(ctx, cluster) {
+    ctx.save();
+    ctx.globalAlpha = 0.25 + 0.65 * this.pulse();
+    World.drawCluster(ctx, cluster);
+    ctx.restore();
+    const { x, y } = this.middle(cluster);
+    const half = (Board.pitch + Board.field) / 2 + 0.6;
+    ctx.strokeStyle = "#ffd400";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x - half, y - half, 2 * half, 2 * half);
+  },
+
+  drawMapFrame(ctx) {
+    ctx.strokeStyle = "#ffd400";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(Board.left, Board.top, GameMap.columns.length * Board.pitch, GameMap.rows * Board.pitch);
   },
 
   /* Die neue Cluster-Karte erscheint in einem wachsenden Kreis */
@@ -59,7 +79,7 @@ const Ground = {
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   },
 
-  /* Hier ist noch etwas zu tun */
+  /* Felder, auf denen noch etwas zu tun ist */
   openSites(state) {
     const markers = state.markers.filter((marker) => !marker.open || (marker.hit && marker.amount)).map(({ at }) => at);
     const targets = state.targets.filter(({ at, kind, amount }) => (state.delivered[`${at}:${kind}`] || 0) < (amount || 1)).map(({ at }) => at);
@@ -67,23 +87,44 @@ const Ground = {
     return [...new Set([...markers, ...targets, ...(goals ? goals(state.robots.length) : [])])].filter((site) => !GameMap.isLine(site));
   },
 
-  frame(ctx, field, color, dash = []) {
-    const { x, y } = Board.spot(field);
+  frame(ctx, site, color, dash = [], width = 1) {
+    const { x, y } = Board.spot(site);
     const half = Board.field / 2 - 0.4;
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = width;
     ctx.setLineDash(dash);
     ctx.strokeRect(x - half, y - half, 2 * half, 2 * half);
     ctx.setLineDash([]);
   },
 
   /* Das Feld vor dem Roboter ist gelb, dorthin wirken Prüfen und Bergen */
-  drawGaze(ctx, state, robot) {
-    const front = Engine.fieldInFront(robot);
-    if (!front) return;
-    const { x, y } = Board.spot(front);
+  drawGaze(ctx, field) {
+    const { x, y } = Board.spot(field);
     ctx.fillStyle = "#ffd40055";
     ctx.fillRect(x - Board.field / 2, y - Board.field / 2, Board.field, Board.field);
+  },
+
+  /* Hierher gehört die echte Figur: Rahmen und Pfeil in ihrer Farbe, der Pfeil zeigt die Blickrichtung */
+  drawPlace(ctx, { at, facing, color }) {
+    const { x, y } = Board.spot(at);
+    const half = Board.field / 2;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Engine.directions.indexOf(facing) * Math.PI / 2);          // Norden ist oben
+    for (const [style, width] of [["#ffffff", 3.4], [color, 2]]) {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = width;
+      ctx.strokeRect(-half, -half, 2 * half, 2 * half);
+    }
+    ctx.beginPath();
+    for (const [dx, dy] of [[-6, -half - 1], [0, -half - 8], [6, -half - 1]]) ctx.lineTo(dx, dy);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1;
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   },
 
   drawTrail(ctx, robot) {

@@ -14,7 +14,7 @@
   <main id="startPage" class="page">
     <div class="page-inner">
       <h1>DisasterWorld AR</h1>
-      <p>Legt ein Programm aus Code-Würfeln, fotografiert es und seht zu, wie der Roboter auf dem Spielbrett losfährt.</p>
+      <p>Spielt auf dem echten Brett mit euren Figuren. Das iPad hilft beim Aufbau, prüft euer Programm aus Code-Würfeln und zeigt, was ihr schon geschafft habt.</p>
       <h2>Mission</h2>
       <div id="missionList" class="mission-list"></div>
       <div class="button-row">
@@ -33,27 +33,40 @@
       <canvas id="picture"></canvas>
       <canvas id="ground"></canvas>
       <canvas id="figures"></canvas>
-      <div id="info" class="info">
-        <span id="infoText"></span>
-        <button id="btnShare" class="small">Testbild speichern</button>
+      <div id="progress" class="progress" aria-label="Fortschritt">
+        <div id="facts" class="facts"></div>
+        <ol id="tasks" class="tasks"></ol>
       </div>
+      <p id="infoText" class="info"></p>
       <button id="btnShoot" class="shoot" aria-label="Foto machen" hidden></button>
     </div>
 
     <div class="bar">
-      <p id="message" role="status" aria-live="polite"></p>
-      <ol id="tasks" class="tasks"></ol>
-      <div id="robots" class="robots" role="group" aria-label="Roboter"></div>
-      <div id="program" class="program" aria-label="Programm"></div>
-      <div class="button-row" data-mode="board">
+      <div class="talk">
+        <h2 id="title"></h2>
+        <div id="message" role="status" aria-live="polite"></div>
+      </div>
+      <div class="code">
+        <div id="robots" class="robots" role="group" aria-label="Roboter"></div>
+        <div id="program" class="program" aria-label="Programm"></div>
+      </div>
+      <div class="button-row" data-mode="setup">
+        <button id="btnSetupNext" class="primary">✓ Fertig, weiter</button>
+        <button id="btnSetupBack">Zurück</button>
+        <button id="btnSetupSkip">Alles steht schon</button>
+      </div>
+      <div class="button-row" data-mode="board" hidden>
+        <button id="btnGo" class="primary">✓ Erledigt, weiter</button>
         <button id="btnPhoto" class="primary">📷 Würfel fotografieren</button>
+        <button id="btnCheck" class="primary">🔍 Prüfen</button>
         <button id="btnPlay" class="primary">▶ Ausführen</button>
         <button id="btnStep">⏭ Einzelschritt</button>
         <button id="btnPause">⏸ Pause</button>
-        <button id="btnNight" hidden>🌙 Tag beenden</button>
-        <button id="btnReset">↺ Von vorn</button>
-        <button id="btnExample">Beispiel laden</button>
-        <button id="btnClose">Beenden</button>
+        <button id="btnStop">Prüfen beenden</button>
+        <button id="btnNight" class="primary">🌙 Tag beenden</button>
+        <button id="btnHint">💡 Tipp</button>
+        <button id="btnCompare" aria-pressed="false">👁 Steht alles richtig?</button>
+        <button id="btnMore">⋯ Mehr</button>
       </div>
       <div class="button-row" data-mode="live" hidden>
         <button id="btnBack">Zurück zum Brett</button>
@@ -66,6 +79,17 @@
       </div>
     </div>
   </section>
+
+  <dialog id="moreDialog">
+    <h2>Mehr</h2>
+    <div class="button-row">
+      <button id="btnReset">↺ Mission von vorn</button>
+      <button id="btnExample">Beispiel laden (verrät die Lösung)</button>
+      <button id="btnShare">Testbild speichern</button>
+      <button id="btnClose">Mission verlassen</button>
+      <button id="btnMoreClose" class="primary">Schließen</button>
+    </div>
+  </dialog>
 
   <!-- Einen Würfel von Hand ändern -->
   <dialog id="dieDialog">
@@ -131,6 +155,7 @@
   <script src="js/detect.js"></script>
   <script src="js/pose.js"></script>
   <script src="js/track.js"></script>
+  <script src="js/board-plans.js"></script>
   <script src="js/board.js"></script>
   <script src="js/view.js"></script>
   <script src="js/world.js"></script>
@@ -140,6 +165,7 @@
 
   <!-- Ablauf -->
   <script src="js/game.js"></script>
+  <script src="js/table.js"></script>
   <script src="js/player.js"></script>
   <script src="js/program-view.js"></script>
   <script src="js/photo.js"></script>

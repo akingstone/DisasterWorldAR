@@ -1,5 +1,6 @@
-/* Ablauf der Seite. Die AR-Ansicht hat drei Zustände (mode):
-     board  das Spielbrett mit dem Roboter
+/* Ablauf der Seite. Die AR-Ansicht hat vier Zustände (mode):
+     setup  Hilfe beim Aufbau, Schritt für Schritt
+     board  das Spielbrett: Programme prüfen und ausführen
      live   Vorschau zum Fotografieren der Würfel
      check  das Foto steht, das gelesene Programm wird geprüft
 
@@ -10,7 +11,10 @@ const $ = (id) => document.getElementById(id);
 
 const App = {
 
-  mode: "board",
+  mode: "setup",
+  steps: [],              // Aufbau-Schritte, siehe table.js
+  step: 0,
+  isComparing: false,     // „Steht alles richtig?“: zeigt den Spielstand auf dem Brett
   isTest: false,          // ohne Kamera, mit gezeichnetem Brett
   isOpen: false,
   frame: document.createElement("canvas"),      // das aktuelle Kamerabild
@@ -60,10 +64,8 @@ const App = {
     Board.clear();
     View.reset();
     Game.start();
-    this.restartView();
     if (this.isTest) Board.pretend(1600, 1200);
-    this.setMode("board");
-    this.say(this.missionText());
+    this.startSetup();
     this.lastLoop = this.lastFrame = performance.now();
     this.lastTime = -1;
     requestAnimationFrame((now) => this.loop(now));
@@ -71,7 +73,7 @@ const App = {
 
   close() {
     this.isOpen = false;
-    Player.stop();
+    Player.reset();
     Camera.stop($("video"));
     $("arPage").hidden = true;
     $("startPage").hidden = false;
@@ -121,7 +123,7 @@ const App = {
     try {
       await Camera.wake($("video"));
     } catch (error) {
-      this.say(Camera.errorText(error), true);
+      this.say("Die Kamera steht", Camera.errorText(error), true);
     }
     if (!this.isOpen) Camera.stop($("video"));
   },
@@ -133,7 +135,7 @@ const App = {
     const scale = Math.min(1, this.searchWidth / Math.max(width, height));
     const pixels = Detect.pixels(this.frame, Math.round(width * scale), Math.round(height * scale));
     const gray = Track.gray(pixels);
-    if (this.mode === "live") this.say(Photo.preview(pixels, gray, now));
+    if (this.mode === "live") this.say("Würfel fotografieren", Photo.preview(pixels, gray, now));
     else {
       Board.update(gray, () => this.searchMarkers(pixels, now), now);
       Board.show(width, height);
@@ -151,8 +153,7 @@ const App = {
   },
 
   draw(seconds) {
-    const { state, active } = Game;
-    const isBoard = this.mode === "board";
+    const isBoard = this.showsBoard();
     const source = this.mode === "check" ? Photo.canvas : this.frame;
     const sharp = Math.min(2, window.devicePixelRatio || 1);
     const screen = { width: Math.round($("stage").clientWidth * sharp), height: Math.round($("stage").clientHeight * sharp) };
@@ -175,10 +176,53 @@ const App = {
       if (this.mode === "check" || !this.isTest) Photo.drawMarks(marks, { ...view, scale: view.scale * small }, this.mode === "live");
       return;
     }
-    const improved = state.status === "won" ? World.improvedBy(Game.mission()) : [];
-    if (improved.length > 0) Player.reveal = Math.min(1, Player.reveal + seconds / 2.5);
-    Ground.show(state, active, improved, Player.reveal, view, this.isTest ? Game.mission() : null);
-    Figures.draw(state, active, improved, Player.reveal, seconds, view);
+    const scene = this.scene();
+    if (scene.improved && scene.improved.length > 0) Player.reveal = Math.min(1, Player.reveal + seconds / 2.5);
+    if (Player.effect) Player.effect.age += seconds;
+    Ground.show({ ...scene, effect: null }, view);
+    Figures.draw(scene, seconds, view);
+  },
+
+  showsBoard() { return this.mode === "setup" || this.mode === "board"; },
+
+  /* Was ist auf dem Brett zu sehen? Echte Figuren und Marker werden nur gezeichnet, wenn die App beim Aufbau oder
+     Vergleichen zeigt, wo sie hingehören, und im Test ohne Kamera. */
+  scene() {
+    const { run } = Player;
+    const scene = { drawsBoard: this.isTest };
+    if (this.mode === "setup") {
+      const { cards, obstacles, signs, robots, map } = this.steps[this.step];
+      return { ...scene, cards, obstacles, signs, map, figures: robots, places: robots && [this.placeOf(robots[0])] };
+    }
+    const { state } = Game;
+    const isWon = state.status === "won" && !run && !Player.isWaiting();
+    if (this.isTest || this.isComparing) {
+      const table = this.isComparing ? state : Table.state;
+      Object.assign(scene, {
+        figures: table.robots, obstacles: table.obstacles,
+        signs: [...table.markers.map((marker) => Figures.markerSign(marker)), ...table.items.map(({ at, kind }) => ({ at, text: Things[kind].icon })), ...this.placedThings(table)],
+        places: this.isComparing ? table.robots.map((robot) => this.placeOf(robot)) : [],
+      });
+    }
+    if (isWon) return { ...scene, improved: World.improvedBy(Game.mission()), reveal: Player.reveal };
+    if (state.status === "playing") scene.openSites = Ground.openSites(run ? run.state : state);
+    if (!run) return scene;
+    const robot = run.state.robots[run.robot];
+    return {
+      ...scene, trail: robot, gaze: Engine.fieldInFront(robot), failedAt: Player.failedAt, effect: Player.effect,
+      driver: { ...robot, from: Table.state.robots[robot.id] },
+      places: Player.isWaiting() && !Table.isInPlace(robot) ? [this.placeOf(robot)] : scene.places,
+    };
+  },
+
+  placeOf({ at, facing, hero }) { return { at, facing, color: Heroes[hero].color }; },
+
+  /* Abgeladenes Material, das noch nicht verbaut ist */
+  placedThings({ placed }) {
+    return Object.entries(placed).filter(([, robots]) => robots.length > 0).map(([key, robots]) => {
+      const [at, kind] = key.split(":");
+      return { at, text: `${robots.length > 1 ? robots.length : ""}${Things[kind].icon}` };
+    });
   },
 
   /* ---------- Anzeige ---------- */
@@ -186,28 +230,59 @@ const App = {
     this.mode = mode;
     document.querySelectorAll("[data-mode]").forEach((row) => { row.hidden = row.dataset.mode !== mode; });
     $("btnShoot").hidden = mode !== "live" || this.isTest;
-    $("ground").hidden = mode !== "board";
+    $("ground").hidden = !this.showsBoard();
     if (mode === "live") Photo.startPreview();
-    if (mode !== "live") this.showInfo();
+    else this.showInfo();
     this.redraw();
   },
 
   redraw() {
-    const { state } = Game;
     const isBoard = this.mode === "board";
-    const canEdit = isBoard ? Game.isFree() : true;
-    ProgramView.draw(this.mode === "live" ? [] : isBoard ? Game.program() : Photo.program, isBoard ? Player.current : null, canEdit);
+    const program = isBoard ? Game.program() : this.mode === "check" ? Photo.program : [];
+    ProgramView.draw(program, isBoard ? Player.current : null, !isBoard || (!Player.isBusy() && !Player.isWaiting()));
     this.drawRobots();
-    const isOver = state.status !== "playing" && state.robots.length > 1;
-    const isReady = Game.program().length > 0 && !isOver && (!Game.robot().moved || state.robots.length === 1);
-    $("btnPlay").disabled = $("btnStep").disabled = Player.running || !isReady;
-    $("btnPause").disabled = !Player.running;
-    $("btnPhoto").disabled = $("btnExample").disabled = !Game.isFree() || isOver;
-    $("btnNight").hidden = !(state.status === "playing" && state.robots.length > 1 && state.robots.every(({ moved }) => moved));
-    $("tasks").replaceChildren(...Game.mission().tasks.map((task) => {
+    this.drawButtons();
+    this.drawProgress();
+  },
+
+  /* Nur die Knöpfe zeigen, die gerade etwas bewirken */
+  drawButtons() {
+    const { state } = Game;
+    const { run } = Player;
+    const isWaiting = Player.isWaiting();
+    const isFree = !isWaiting && !Player.isBusy();
+    const isTrial = run !== null && run.kind === "trial";
+    const isPaused = run !== null && run.mood === "paused";
+    const isPlaying = state.status === "playing";
+    const isNight = isPlaying && state.robots.length > 1 && state.robots.every(({ moved }) => moved);
+    const canRun = isFree && isPlaying && !isNight && Game.program().length > 0;
+    const show = {
+      btnGo: isWaiting, btnPhoto: isFree && isPlaying && !isNight, btnPlay: canRun || (isPaused && !isTrial), btnCheck: canRun || (isPaused && isTrial),
+      btnStep: canRun || (isPaused && isTrial), btnPause: run !== null && run.mood === "running", btnStop: isPaused && isTrial,
+      btnNight: isFree && isNight, btnHint: isFree && isPlaying && !isNight, btnCompare: isFree || isWaiting, btnMore: isFree || isWaiting,
+    };
+    for (const [id, isShown] of Object.entries(show)) $(id).hidden = !isShown;
+    $("btnPlay").textContent = $("btnCheck").textContent = "▶ Weiter";
+    if (!isPaused) [$("btnPlay").textContent, $("btnCheck").textContent] = ["▶ Ausführen", "🔍 Prüfen"];
+    $("btnCompare").setAttribute("aria-pressed", this.isComparing);
+    $("btnSetupBack").disabled = this.step === 0;
+  },
+
+  /* Mission, Tag, Uhr, Punkte und Aufgaben auf einen Blick */
+  drawProgress() {
+    const { state } = Game;
+    const mission = Game.mission();
+    const facts = [`${Missions.label(mission)} · ${mission.title}`, `Tag ${state.day}`];
+    if (state.rules.clockOn) facts.push(`🕐 ${state.clock} von ${Rules.midnight} Uhr`);
+    if (mission.chapter > 0) facts.push(`⭐ ${Progress.pointText(Progress.points(state))}`);
+    $("facts").replaceChildren(...facts.map((text) => Object.assign(document.createElement("span"), { textContent: text })));
+    const now = mission.tasks.find((task) => !state.tasks[task.id]);
+    $("tasks").replaceChildren(...mission.tasks.map((task) => {
+      const [done, all] = Progress.of(task, state);
       const item = document.createElement("li");
-      item.className = state.tasks[task.id] ? "done" : "";
-      item.textContent = `${state.tasks[task.id] ? "✓" : "○"} ${Missions.text(task.text, state)}`;
+      item.className = state.tasks[task.id] ? "done" : task === now ? "now" : "";
+      item.textContent = `${state.tasks[task.id] ? "✓" : all > 1 ? `${done}/${all}` : "○"} ${Missions.text(task.text, state)}`;
+      item.style.setProperty("--done", `${done / all * 100}%`);
       return item;
     }));
   },
@@ -215,85 +290,126 @@ const App = {
   /* Bei mehreren Robotern: antippen, um das Programm zu sehen oder zu ändern */
   drawRobots() {
     const { robots, status } = Game.state;
-    $("robots").replaceChildren(...(robots.length === 1 || this.mode !== "board" ? [] : robots.map((robot) => {
+    $("robots").replaceChildren(...(this.mode !== "board" ? [] : robots.map((robot) => {
       const button = document.createElement("button");
       const count = Game.programs[robot.id].length;
-      button.textContent = `${Game.hero(robot).name} · ${robot.moved ? "✓ gefahren" : count ? `${count} Würfel` : "noch kein Programm"} · ⚡${robot.energy}`;
+      button.textContent = `${Game.hero(robot).name} · ⚡${robot.energy} · ${robot.moved ? "✓ fertig" : count ? `${count} Würfel` : "kein Programm"}`;
       button.style.background = Game.hero(robot).color;
       button.setAttribute("aria-pressed", robot.id === Game.active);
-      button.disabled = robot.moved || !Game.isFree() || status !== "playing";
+      button.disabled = robot.moved || Player.isBusy() || Player.isWaiting() || status !== "playing";
       button.addEventListener("click", () => {
         Game.active = robot.id;
-        Player.current = null;
+        Player.clear();
         this.redraw();
       });
       return button;
     })));
   },
 
-  say(text, isBad = false) {
-    if ($("message").textContent !== text) $("message").textContent = text;
-    $("message").classList.toggle("bad", isBad);
+  /* lines = ein Satz oder eine Liste von Sätzen */
+  say(title, lines = [], isBad = false) {
+    const texts = [].concat(lines).filter(Boolean);
+    if ($("title").textContent === title && $("message").textContent === texts.join("")) return;
+    $("title").textContent = title;
+    $("title").classList.toggle("bad", isBad);
+    $("message").replaceChildren(...texts.map((text) => Object.assign(document.createElement("p"), { textContent: text })));
+    $("message").scrollTop = 0;
   },
 
-  missionText() {
-    const { story } = Game.mission();
-    return `${story}${Game.state.robots.length > 1 ? ` ${Game.hero().name} beginnt.` : ""}`;
+  sayMission() {
+    const { robots } = Game.state;
+    this.say(robots.length > 1 ? `${Game.hero().name} ist dran` : "Los geht’s", ["Legt das Programm aus Code-Würfeln und fotografiert es.", "„Prüfen“ zeigt euch, ob es läuft. Eure Figur bleibt dabei stehen."]);
   },
 
   /* Ragt das Brett aus dem Bild, kann der Ausschnitt das Wackeln nicht ausgleichen */
   boardHint() {
     if (!Board.count) return "Kein Brett im Bild: Rand-Marker zeigen";
     const isCut = Board.corners.some(({ x, y }) => x < 0 || y < 0 || x > 1 || y > 1);
-    return `${Board.count} von ${MarkerPlan.board.length} Brett-Markern${isCut ? " · Brett mehr in die Mitte nehmen" : ""}`;
+    return `${Board.count} von ${Board.plan.markers.length} Brett-Markern${isCut ? " · Brett mehr in die Mitte nehmen" : ""}`;
   },
 
   /* Für die Tests am iPad: Wie gut erkennt die Kamera das Brett? */
   showInfo() {
     const { width, height } = this.frame;
     $("infoText").textContent = this.isTest ? "Test ohne Kamera"
-      : `${this.mode !== "board" ? "Foto" : this.boardHint()} · Bild ${width} × ${height} · ${Math.round(this.searchTime)} ms`;
+      : `${this.showsBoard() ? this.boardHint() : "Foto"} · Bild ${width} × ${height} · ${Math.round(this.searchTime)} ms`;
     $("btnShare").hidden = this.isTest;
   },
 
   /* ---------- Knöpfe ---------- */
-  restartView() {
+
+  /* Aufbau: Die Spieler stellen den Anfang der Mission auf den Tisch */
+  startSetup() {
     Player.reset();
     Figures.reset();
     Ground.lastPicture = "";
+    Table.settle(Game.state);
+    Object.assign(this, { steps: Table.setupSteps(Game.state, !this.isTest), step: 0, isComparing: false });
+    this.setMode("setup");
+    this.showStep();
+  },
+
+  showStep() {
+    const { title, lines } = this.steps[this.step];
+    this.say(`Aufbau ${this.step + 1} von ${this.steps.length}: ${title}`, lines);
+    this.drawButtons();
+  },
+
+  goToStep(step) {
+    if (step >= this.steps.length) return this.backToBoard();
+    this.step = step;
+    return this.showStep();
   },
 
   reset() {
     Game.restart();
-    this.restartView();
-    this.say(this.missionText());
-    this.redraw();
+    this.startSetup();
   },
 
   loadExample() {
+    if (Player.isWaiting()) return this.closeMore();
     const program = Game.example();
-    if (program.length === 0) return this.say(`${Game.hero().name} kann gerade nichts Sinnvolles tun. Nehmt zuerst einen anderen Roboter.`, true);
-    this.usePrograms(Game.robot().hero, program);
+    this.closeMore();
+    if (program.length === 0) return this.say("Kein Beispiel", `${Game.hero().name} kann gerade nichts Sinnvolles tun. Nehmt zuerst einen anderen Roboter.`, true);
+    Table.settle(Game.state);
+    return this.usePrograms(Game.robot().hero, program);
+  },
+
+  closeMore() { $("moreDialog").close(); },
+
+  /* Der Tipp aus der Missionskarte zur ersten offenen Aufgabe */
+  showHint() {
+    const task = Game.mission().tasks.find(({ id }) => !Game.state.tasks[id]);
+    this.say(`Tipp zu Aufgabe ${task.id}`, [Missions.text(task.text, Game.state), task.hint || "Schaut euch die gelben Rahmen auf dem Brett an."]);
+  },
+
+  compare() {
+    this.isComparing = !this.isComparing;
+    this.redraw();
   },
 
   usePrograms(hero, program) {
+    const before = Game.state;
     const problem = Game.useProgram(hero, program);
-    if (problem) return this.say(problem, true);
-    Player.current = null;
+    if (problem) return this.say("Dieses Raster passt nicht", problem, true);
+    if (Game.state !== before) Table.settle(Game.state);       // eine andere Figur spielt jetzt mit
+    Player.clear();
     this.setMode("board");
-    this.say(`Das Programm von ${Heroes[hero].name} ist bereit. Stellt das iPad vor das Brett und tippt auf „Ausführen“.`);
+    const { error } = program.includes(null) ? {} : Commands.parse(program);
+    if (error) return Player.refuse(error, Player.placeIn(error));
+    return this.say(`Das Programm von ${Heroes[hero].name} ist da`, ["Stellt das iPad wieder vor das Brett.", "Tippt auf „Prüfen“. Der Roboter fährt zur Probe, eure Figur bleibt stehen."]);
   },
 
   checkPhoto(image, width, height) {
     const isFound = Photo.take(image, width, height, performance.now());
     this.setMode("check");
-    this.say(Photo.text(), !isFound || Photo.result.unread.length > 0);
+    this.say(isFound ? "Stimmt das Programm?" : "Noch einmal", Photo.text(), !isFound || Photo.result.unread.length > 0);
     $("btnAccept").disabled = !isFound || Photo.program.length === 0;
   },
 
   backToBoard() {
     this.setMode("board");
-    this.say(this.missionText());
+    this.sayMission();
   },
 
   async loadPhoto(file) {
@@ -343,21 +459,41 @@ const App = {
     const onClick = (id, action) => $(id).addEventListener("click", action);
     onClick("btnCamera", () => this.startCamera());
     onClick("btnTest", () => this.startTest());
-    onClick("btnClose", () => this.close());
+    onClick("btnClose", () => {
+      this.closeMore();
+      this.close();
+    });
     onClick("btnPhoto", () => {
+      Player.clear();
       this.setMode("live");
-      if (this.isTest) this.say("Ohne Kamera könnt ihr hier ein Foto des Programmierrasters laden.");
+      if (this.isTest) this.say("Foto laden", "Ohne Kamera könnt ihr hier ein Foto des Programmierrasters laden.");
     });
     onClick("btnBack", () => this.backToBoard());
     onClick("btnCancel", () => this.backToBoard());
     onClick("btnAgain", () => this.setMode("live"));
     onClick("btnShoot", () => this.checkPhoto(this.frame, this.frame.width, this.frame.height));
     onClick("btnAccept", () => this.usePrograms(Photo.result.hero, Photo.program));
-    onClick("btnPlay", () => Player.play());
-    onClick("btnStep", () => Player.step());
+    onClick("btnSetupNext", () => this.goToStep(this.step + 1));
+    onClick("btnSetupBack", () => this.goToStep(this.step - 1));
+    onClick("btnSetupSkip", () => this.goToStep(this.steps.length));
+    onClick("btnGo", () => Player.confirm());
+    onClick("btnCheck", () => Player.check());
+    onClick("btnPlay", () => (Player.isBusy() ? Player.carryOn() : Player.play()));
+    onClick("btnStep", () => Player.check(true));
     onClick("btnPause", () => Player.pause());
+    onClick("btnStop", () => {
+      Player.clear();
+      this.backToBoard();
+    });
     onClick("btnNight", () => Player.night());
-    onClick("btnReset", () => this.reset());
+    onClick("btnHint", () => this.showHint());
+    onClick("btnCompare", () => this.compare());
+    onClick("btnMore", () => $("moreDialog").showModal());
+    onClick("btnMoreClose", () => this.closeMore());
+    onClick("btnReset", () => {
+      this.closeMore();
+      this.reset();
+    });
     onClick("btnExample", () => this.loadExample());
     onClick("btnShare", () => this.shareTestImage());
     $("photoFile").addEventListener("change", (event) => {
@@ -370,10 +506,12 @@ const App = {
     ProgramView.connect();
     ProgramView.onEdit = () => {
       $("btnAccept").disabled = Photo.program.length === 0;
+      Player.clear();
       this.redraw();
     };
-    Player.onChange = (text, isBad) => {
-      this.say(text, isBad);
+    Player.onChange = ({ title, lines, isBad }) => {
+      this.say(title, lines, isBad);
+      this.isComparing = false;
       this.redraw();
     };
   },

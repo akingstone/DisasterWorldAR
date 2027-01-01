@@ -18,6 +18,18 @@ const MarkerPlan = {
     { id: 46, x: 17, y: 193.5, size: 20 }, { id: 47, x: 98.5, y: 193.5, size: 20 }, { id: 48, x: 198.5, y: 193.5, size: 20 }, { id: 49, x: 280, y: 193.5, size: 20 },
   ],
 
+  /* Großes Klappbrett 43 × 43 cm (Vorschlag 01.01.2027): eigene Nummern 84 bis 95, damit die App es vom A4-Blatt unterscheidet.
+     Alles in mm ab der linken oberen Ecke des Bretts. mapLeft, mapTop = linke obere Ecke von Feld A1. Falz bei x = 215 und y = 215. */
+  bigBoard: {
+    width: 430, height: 430, mapLeft: 92.5, mapTop: 67.5, folds: { x: 215, y: 215 },
+    markers: [
+      { id: 84, x: 108, y: 44, size: 25 }, { id: 85, x: 322, y: 44, size: 25 },
+      { id: 86, x: 62, y: 84, size: 25 }, { id: 87, x: 62, y: 140, size: 25 }, { id: 88, x: 62, y: 196, size: 25 },
+      { id: 89, x: 368, y: 84, size: 25 }, { id: 90, x: 368, y: 140, size: 25 }, { id: 91, x: 368, y: 196, size: 25 },
+      { id: 92, x: 62, y: 234, size: 25 }, { id: 93, x: 165, y: 234, size: 25 }, { id: 94, x: 265, y: 234, size: 25 }, { id: 95, x: 368, y: 234, size: 25 },
+    ],
+  },
+
   /* Programmierraster: je Figur 4 Ecken, Nummern 60 bis 83. corner 0 bis 3 = oben links, oben rechts, unten links, unten rechts */
   raster(hero, corner) { return 60 + hero * 4 + corner; },
 
