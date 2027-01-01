@@ -29,14 +29,10 @@
   <!-- AR-Ansicht: Bild mit Zeichnung darüber, darunter die Bedienleiste -->
   <section id="arPage" hidden>
     <div id="stage" class="stage">
-      <div id="view" class="view">
-        <video id="video" playsinline muted hidden></video>
-        <canvas id="testBoard" class="flat" hidden></canvas>
-        <canvas id="ground" class="flat"></canvas>
-        <canvas id="figures"></canvas>
-        <canvas id="photo" hidden></canvas>
-        <canvas id="photoMarks" hidden></canvas>
-      </div>
+      <video id="video" playsinline muted hidden></video>
+      <canvas id="picture"></canvas>
+      <canvas id="ground"></canvas>
+      <canvas id="figures"></canvas>
       <div id="info" class="info">
         <span id="infoText"></span>
         <button id="btnShare" class="small">Testbild speichern</button>
@@ -133,8 +129,12 @@
   <script src="js/geometry.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/detect.js"></script>
+  <script src="js/pose.js"></script>
+  <script src="js/track.js"></script>
   <script src="js/board.js"></script>
+  <script src="js/view.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/mesh.js"></script>
   <script src="js/ground.js"></script>
   <script src="js/figures.js"></script>
 

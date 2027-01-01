@@ -1,41 +1,39 @@
 /* Alles, was flach auf dem Brett liegt: Weg, Blickrichtung, Baustellen und verbesserte Cluster.
-   Gezeichnet wird das Brett von oben in mm. Die Perspektive macht der Browser (CSS-Eigenschaft transform). */
+   Gezeichnet wird das Brett von oben in mm auf ein Blatt (flat). mesh.js legt das Blatt gewölbt und schräg ins Kamerabild. */
 const Ground = {
 
   resolution: 6,        // Bildpunkte je mm
-  canvas: document.getElementById("ground"),
+  flat: document.createElement("canvas"),
   lastPicture: "",
 
-  setUp(canvas) {
-    canvas.width = Board.width * this.resolution;
-    canvas.height = Board.height * this.resolution;
-    canvas.style.width = `${Board.width}px`;
-    canvas.style.height = `${Board.height}px`;
+  setUp() {
+    this.flat.width = Board.width * this.resolution;
+    this.flat.height = Board.height * this.resolution;
+    Mesh.setUp(document.getElementById("ground"));
   },
 
-  /* Legt eine Zeichnung (in mm) passend auf das Brett im Kamerabild. scale = Bildschirmpunkte je Bildpunkt der Kamera */
-  place(canvas, scale) {
-    canvas.style.visibility = Board.isVisible() ? "visible" : "hidden";
-    if (!Board.isVisible()) return;
-    const [a, b, c, d, e, f, g, h, i] = Board.matrix;
-    const s = scale;
-    canvas.style.transform = `matrix3d(${[a * s, d * s, 0, g, b * s, e * s, 0, h, 0, 0, 1, 0, c * s, f * s, 0, i].join(",")})`;
+  /* view = Ausschnitt { scale, x, y }, siehe figures.js. board = Mission, deren Brett mitgezeichnet wird (Test ohne Kamera) */
+  show(state, active, improved, reveal, view, board) {
+    this.draw(state, active, improved, reveal, board);
+    Mesh.draw(Board.camera, view);
   },
 
   /* improved = [{ fields, state }], reveal = so weit ist die Verwandlung (0 bis 1) */
-  draw(state, active, improved, reveal) {
-    const picture = JSON.stringify([state, active, improved, reveal]);
+  draw(state, active, improved, reveal, board) {
+    const picture = JSON.stringify([state, active, improved, reveal, board && board.id]);
     if (picture === this.lastPicture) return;            // nur neu zeichnen, wenn sich etwas geändert hat
     this.lastPicture = picture;
-    const ctx = this.canvas.getContext("2d");
+    const ctx = this.flat.getContext("2d");
     ctx.setTransform(this.resolution, 0, 0, this.resolution, 0, 0);
     ctx.clearRect(0, 0, Board.width, Board.height);
+    if (board) World.drawBoard(ctx, board);
     for (const cluster of improved) this.drawImproved(ctx, cluster, reveal);
     if (state.status === "playing") {
       for (const field of this.openSites(state)) this.frame(ctx, field, "#ffd400", [3, 2]);
       this.drawGaze(ctx, state, state.robots[active]);
     }
     for (const robot of state.robots) this.drawTrail(ctx, robot);
+    Mesh.load(this.flat);
   },
 
   /* Die neue Cluster-Karte erscheint in einem wachsenden Kreis */
@@ -104,4 +102,4 @@ const Ground = {
     ctx.stroke();
   },
 };
-Ground.setUp(Ground.canvas);
+Ground.setUp();

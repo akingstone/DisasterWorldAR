@@ -20,6 +20,23 @@ const Camera = {
     this.keepAwake();
   },
 
+  /* Nach einer Unterbrechung: weiterspielen oder, wenn die Kamera beendet wurde, neu starten */
+  async wake(video) {
+    if (document.hidden || !this.stream || this.isWaking) return;
+    this.isWaking = true;
+    try {
+      const isAlive = this.stream.getTracks().some(({ readyState, muted }) => readyState === "live" && !muted);
+      if (isAlive) await video.play();
+      else {
+        this.stop(video);
+        await this.start(video);
+      }
+    } finally {
+      this.isWaking = false;
+    }
+  },
+  isWaking: false,
+
   /* Der Bildschirm soll während des Spiels nicht ausgehen. Nicht jeder Browser kann das. */
   async keepAwake() {
     try {

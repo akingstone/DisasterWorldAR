@@ -2,7 +2,9 @@
      board  das Spielbrett mit dem Roboter
      live   Vorschau zum Fotografieren der Würfel
      check  das Foto steht, das gelesene Programm wird geprüft
-   loop() läuft bei jedem Bild: Marker suchen, dann alles neu zeichnen. */
+
+   loop() läuft ständig. Jedes neue Kamerabild wird zuerst in frame festgehalten, dann werden die Marker gesucht, dann wird alles gezeichnet.
+   So gehören Bild und Zeichnung immer zusammen, auch wenn sich das iPad bewegt. */
 
 const $ = (id) => document.getElementById(id);
 
@@ -10,12 +12,14 @@ const App = {
 
   mode: "board",
   isTest: false,          // ohne Kamera, mit gezeichnetem Brett
-  size: { width: 0, height: 0 },      // Bildpunkte der Kamera
-  scale: 1,               // Bildschirmpunkte je Bildpunkt der Kamera, ohne Zoom
-  zoom: null,             // Ausschnitt mit dem Brett: { factor, x, y }, siehe zoomToBoard
   isOpen: false,
-  lastFrame: 0,
+  frame: document.createElement("canvas"),      // das aktuelle Kamerabild
+  searchWidth: 1280,      // auf diese Breite wird es zum Suchen verkleinert
+  lastLoop: 0,
+  lastFrame: 0,           // wann kam das letzte Kamerabild?
+  lastTime: -1,           // seine Zeit im Video
   lastSearch: 0,
+  blur: 0,
   searchTime: 0,          // so lange dauert die Suche nach Markern
 
   /* ---------- Bildquelle ---------- */
@@ -28,7 +32,7 @@ const App = {
     try {
       await Camera.start($("video"));
       this.isTest = false;
-      this.open($("video").videoWidth, $("video").videoHeight);
+      this.open();
     } catch (error) {
       Camera.stop($("video"));
       $("arPage").hidden = true;
@@ -41,24 +45,27 @@ const App = {
 
   startTest() {
     this.isTest = true;
-    this.open(1600, 1200);
+    Object.assign(this.frame, { width: 1600, height: 1200 });
+    const ctx = this.frame.getContext("2d");
+    ctx.fillStyle = "#3a4a52";
+    ctx.fillRect(0, 0, 1600, 1200);
+    this.open();
   },
 
-  open(width, height) {
-    this.size = { width, height };
+  open() {
     this.isOpen = true;
     $("startPage").hidden = true;
     $("arPage").hidden = false;
     $("video").hidden = this.isTest;
-    $("testBoard").hidden = !this.isTest;
     Board.clear();
-    this.lastPlace = "";
+    View.reset();
     Game.start();
     this.restartView();
-    if (this.isTest) this.prepareTestBoard();
+    if (this.isTest) Board.pretend(1600, 1200);
     this.setMode("board");
     this.say(this.missionText());
-    this.lastFrame = performance.now();
+    this.lastLoop = this.lastFrame = performance.now();
+    this.lastTime = -1;
     requestAnimationFrame((now) => this.loop(now));
   },
 
@@ -70,89 +77,108 @@ const App = {
     $("startPage").hidden = false;
   },
 
-  /* Ohne Kamera: ein gezeichnetes Brett, schräg gesehen */
-  prepareTestBoard() {
-    Ground.setUp($("testBoard"));
-    const ctx = $("testBoard").getContext("2d");
-    ctx.scale(Ground.resolution, Ground.resolution);
-    World.drawBoard(ctx, Game.mission());
-    Board.corners = [{ x: 420, y: 190 }, { x: 1180, y: 190 }, { x: 1530, y: 1060 }, { x: 70, y: 1060 }];
-    Board.matrix = Geometry.homography([{ x: 0, y: 0 }, { x: 297, y: 0 }, { x: 297, y: 210 }, { x: 0, y: 210 }], Board.corners);
-    Board.camera = Detect.cameraFor(Board.matrix, 1600, 1200);
-  },
-
   /* ---------- Jedes Bild ---------- */
   loop(now) {
     if (!this.isOpen) return;
-    const seconds = Math.min(0.1, (now - this.lastFrame) / 1000);
-    this.lastFrame = now;
-    this.fit();
-    const pause = this.mode === "live" ? 250 : 80;
-    if (!this.isTest && this.mode !== "check" && now - this.lastSearch > pause + this.searchTime) this.search(now);
-    this.zoomToBoard();
-    if (this.mode === "board") this.drawBoard(seconds);
+    const seconds = Math.min(0.1, (now - this.lastLoop) / 1000);
+    this.lastLoop = now;
+    if (!this.isTest && this.mode !== "check") {
+      if (this.grab(now)) this.search(now);
+      else if (now - this.lastFrame > 2000) this.wakeCamera(now);
+    }
+    this.draw(seconds);
     requestAnimationFrame((time) => this.loop(time));
+  },
+
+  /* Neues Kamerabild festhalten. Ergebnis: false, wenn es noch keins gibt */
+  grab(now) {
+    const video = $("video");
+    if (video.readyState < 2 || video.currentTime === this.lastTime) return false;
+    this.lastTime = video.currentTime;
+    const [width, height] = [video.videoWidth, video.videoHeight];
+    if (this.frame.width !== width || this.frame.height !== height) {        // auch beim Drehen des iPads
+      Object.assign(this.frame, { width, height });
+      Board.clear();
+      View.reset();
+    }
+    if (this.isBlack(video)) return false;
+    this.frame.getContext("2d").drawImage(video, 0, 0, width, height);
+    this.lastFrame = now;
+    return true;
+  },
+
+  /* Macht die Kamera eine Pause, liefert sie schwarze Bilder. Dann bleibt das letzte gute stehen. */
+  isBlack(video) {
+    const ctx = this.tiny.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, 16, 12);
+    return ctx.getImageData(0, 0, 16, 12).data.every((value, i) => i % 4 === 3 || value < 6);
+  },
+  tiny: Object.assign(document.createElement("canvas"), { width: 16, height: 12 }),
+
+  /* Nach dem Teilen-Menü oder einem Anruf bleibt die Kamera manchmal stehen */
+  async wakeCamera(now) {
+    this.lastFrame = now;
+    try {
+      await Camera.wake($("video"));
+    } catch (error) {
+      this.say(Camera.errorText(error), true);
+    }
+    if (!this.isOpen) Camera.stop($("video"));
   },
 
   /* Marker suchen */
   search(now) {
-    const { width, height } = this.size;
+    const { width, height } = this.frame;
     const start = performance.now();
-    if (this.mode === "board") Board.update(Detect.markers($("video"), width, height, 1280), width, height, now);
-    else this.say(Photo.preview($("video")));
-    this.searchTime = performance.now() - start;
-    this.lastSearch = now;
+    const scale = Math.min(1, this.searchWidth / Math.max(width, height));
+    const pixels = Detect.pixels(this.frame, Math.round(width * scale), Math.round(height * scale));
+    const gray = Track.gray(pixels);
+    if (this.mode === "live") this.say(Photo.preview(pixels, gray, now));
+    else {
+      Board.update(gray, () => this.searchMarkers(pixels, now), now);
+      Board.show(width, height);
+    }
+    this.searchTime += (performance.now() - start - this.searchTime) * 0.1;
     this.showInfo();
   },
 
-  drawBoard(seconds) {
+  /* Die gründliche Suche ist langsam. Ohne Brett im Bild läuft sie nur ab und zu, jedes Mal mit einer anderen Unschärfe. */
+  searchMarkers(pixels, now) {
+    if (now - this.lastSearch < 200) return [];
+    this.lastSearch = now;
+    this.blur = (this.blur + 1) % 3;
+    return Detect.markersIn(pixels, [2, 4, 7][this.blur]);
+  },
+
+  draw(seconds) {
     const { state, active } = Game;
+    const isBoard = this.mode === "board";
+    const source = this.mode === "check" ? Photo.canvas : this.frame;
+    const sharp = Math.min(2, window.devicePixelRatio || 1);
+    const screen = { width: Math.round($("stage").clientWidth * sharp), height: Math.round($("stage").clientHeight * sharp) };
+    for (const canvas of [$("picture"), $("ground"), $("figures")]) {
+      if (canvas.width !== screen.width || canvas.height !== screen.height) Object.assign(canvas, screen);
+    }
+    if (!source.width || !screen.width || !screen.height) return;
+    View.update(source, screen, isBoard && Board.isVisible() ? Board.corners : null, !isBoard, seconds);
+    const view = View.placement(screen);
+    const ctx = $("picture").getContext("2d");
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, screen.width, screen.height);
+    ctx.drawImage(source, view.x, view.y, source.width * view.scale, source.height * view.scale);
+
+    if (!isBoard) {
+      const marks = $("figures").getContext("2d");
+      marks.setTransform(1, 0, 0, 1, 0, 0);
+      marks.clearRect(0, 0, screen.width, screen.height);
+      const small = this.mode === "live" ? Math.max(source.width, source.height) / Math.min(this.searchWidth, Math.max(source.width, source.height)) : 1;       // die Vorschau rechnet im verkleinerten Bild
+      if (this.mode === "check" || !this.isTest) Photo.drawMarks(marks, { ...view, scale: view.scale * small }, this.mode === "live");
+      return;
+    }
     const improved = state.status === "won" ? World.improvedBy(Game.mission()) : [];
     if (improved.length > 0) Player.reveal = Math.min(1, Player.reveal + seconds / 2.5);
-    for (const canvas of [$("testBoard"), Ground.canvas]) Ground.place(canvas, this.scale);
-    Ground.draw(state, active, improved, Player.reveal);
-    Figures.draw(state, active, improved, Player.reveal, seconds, $("figures").width / this.size.width);
-  },
-
-  /* Das Bild so groß wie möglich in die Mitte legen */
-  fit() {
-    const [width, height] = [$("stage").clientWidth, $("stage").clientHeight];
-    this.scale = Math.min(width / this.size.width, height / this.size.height);
-    const [w, h] = [this.size.width * this.scale, this.size.height * this.scale];
-    const place = [w, h, width, height].join();
-    if (place === this.lastPlace) return;
-    this.lastPlace = place;
-    Object.assign($("view").style, { width: `${w}px`, height: `${h}px`, left: `${(width - w) / 2}px`, top: `${(height - h) / 2}px` });
-    this.zoom = null;
-  },
-
-  /* Das Brett soll den Bildschirm füllen. Damit das Bild ruhig bleibt, ändert sich der Ausschnitt nur bei einer deutlichen Bewegung. */
-  zoomToBoard() {
-    const [width, height] = [$("stage").clientWidth, $("stage").clientHeight];
-    let zoom = { factor: 1, x: this.size.width / 2, y: this.size.height / 2 };
-    if (this.mode === "board" && Board.isVisible()) {
-      const [xs, ys] = [Board.corners.map(({ x }) => x), Board.corners.map(({ y }) => y)];
-      const [left, right, bottom] = [Math.min(...xs), Math.max(...xs), Math.max(...ys)];
-      const top = Math.min(...ys) - (bottom - Math.min(...ys)) * 0.1;                  // oben etwas Luft für Figuren
-      const factor = Math.min(width / (right - left), height / (bottom - top)) * 0.97 / this.scale;
-      zoom = { factor: Math.max(1, Math.min(3, factor)), x: (left + right) / 2, y: (top + bottom) / 2 };
-    } else if (this.mode === "board" && this.zoom) return;       // Brett kurz verloren: nicht springen
-    const old = this.zoom;
-    const size = this.size.width;
-    if (old && Math.abs(zoom.factor / old.factor - 1) < 0.06 && Math.hypot(zoom.x - old.x, zoom.y - old.y) < size * 0.03) return;
-    this.zoom = zoom;
-    const [dx, dy] = [(size / 2 - zoom.x) * this.scale, (this.size.height / 2 - zoom.y) * this.scale];
-    $("view").style.transform = `scale(${zoom.factor}) translate(${dx}px, ${dy}px)`;
-    const sharp = Math.min(2, window.devicePixelRatio || 1) * zoom.factor * this.scale;
-    $("figures").width = Math.min(4096, Math.round(size * sharp));
-    $("figures").height = Math.round($("figures").width * this.size.height / size);
-  },
-
-  /* Beim Drehen des iPads ändert sich die Bildgröße */
-  onVideoResize() {
-    if (!this.isOpen || this.isTest) return;
-    this.size = { width: $("video").videoWidth, height: $("video").videoHeight };
-    Board.clear();
+    Ground.show(state, active, improved, Player.reveal, view, this.isTest ? Game.mission() : null);
+    Figures.draw(state, active, improved, Player.reveal, seconds, view);
   },
 
   /* ---------- Anzeige ---------- */
@@ -160,9 +186,8 @@ const App = {
     this.mode = mode;
     document.querySelectorAll("[data-mode]").forEach((row) => { row.hidden = row.dataset.mode !== mode; });
     $("btnShoot").hidden = mode !== "live" || this.isTest;
-    $("photo").hidden = mode !== "check";
-    $("photoMarks").hidden = mode === "board";
-    $("ground").hidden = $("figures").hidden = mode !== "board";
+    $("ground").hidden = mode !== "board";
+    if (mode === "live") Photo.startPreview();
     if (mode !== "live") this.showInfo();
     this.redraw();
   },
@@ -216,11 +241,18 @@ const App = {
     return `${story}${Game.state.robots.length > 1 ? ` ${Game.hero().name} beginnt.` : ""}`;
   },
 
+  /* Ragt das Brett aus dem Bild, kann der Ausschnitt das Wackeln nicht ausgleichen */
+  boardHint() {
+    if (!Board.count) return "Kein Brett im Bild: Rand-Marker zeigen";
+    const isCut = Board.corners.some(({ x, y }) => x < 0 || y < 0 || x > 1 || y > 1);
+    return `${Board.count} von ${MarkerPlan.board.length} Brett-Markern${isCut ? " · Brett mehr in die Mitte nehmen" : ""}`;
+  },
+
   /* Für die Tests am iPad: Wie gut erkennt die Kamera das Brett? */
   showInfo() {
-    const { width, height } = this.size;
+    const { width, height } = this.frame;
     $("infoText").textContent = this.isTest ? "Test ohne Kamera"
-      : `${this.mode !== "board" ? "Foto" : Board.count ? `${Board.count} von ${MarkerPlan.board.length} Brett-Markern` : "Kein Brett im Bild: Rand-Marker zeigen"} · Bild ${width} × ${height} · ${Math.round(this.searchTime)} ms`;
+      : `${this.mode !== "board" ? "Foto" : this.boardHint()} · Bild ${width} × ${height} · ${Math.round(this.searchTime)} ms`;
     $("btnShare").hidden = this.isTest;
   },
 
@@ -253,16 +285,13 @@ const App = {
   },
 
   checkPhoto(image, width, height) {
-    const isFound = Photo.take(image, width, height);
-    if (this.isTest) this.size = { width, height };
+    const isFound = Photo.take(image, width, height, performance.now());
     this.setMode("check");
-    this.say(Photo.text(), !isFound);
+    this.say(Photo.text(), !isFound || Photo.result.unread.length > 0);
     $("btnAccept").disabled = !isFound || Photo.program.length === 0;
   },
 
-  /* Zurück zum Brett. Im Test hat ein geladenes Foto die Bildgröße verändert. */
   backToBoard() {
-    if (this.isTest) this.size = { width: 1600, height: 1200 };
     this.setMode("board");
     this.say(this.missionText());
   },
@@ -276,8 +305,9 @@ const App = {
   /* Speichert, was die Kamera sieht, ohne Zeichnung. Auf dem iPad öffnet sich das Teilen-Menü. */
   shareTestImage() {
     const canvas = document.createElement("canvas");
-    Object.assign(canvas, this.size);
-    canvas.getContext("2d").drawImage(this.mode === "check" ? $("photo") : $("video"), 0, 0, canvas.width, canvas.height);
+    const source = this.mode === "check" ? Photo.canvas : this.frame;
+    Object.assign(canvas, { width: source.width, height: source.height });
+    canvas.getContext("2d").drawImage(source, 0, 0);
     canvas.toBlob(async (blob) => {
       const time = new Date().toTimeString().slice(0, 8).replaceAll(":", "-");
       const file = new File([blob], `DisasterWorld-Testbild-${time}.jpg`, { type: "image/jpeg" });
@@ -321,11 +351,8 @@ const App = {
     onClick("btnBack", () => this.backToBoard());
     onClick("btnCancel", () => this.backToBoard());
     onClick("btnAgain", () => this.setMode("live"));
-    onClick("btnShoot", () => this.checkPhoto($("video"), this.size.width, this.size.height));
-    onClick("btnAccept", () => {
-      if (this.isTest) this.size = { width: 1600, height: 1200 };
-      this.usePrograms(Photo.result.hero, Photo.program);
-    });
+    onClick("btnShoot", () => this.checkPhoto(this.frame, this.frame.width, this.frame.height));
+    onClick("btnAccept", () => this.usePrograms(Photo.result.hero, Photo.program));
     onClick("btnPlay", () => Player.play());
     onClick("btnStep", () => Player.step());
     onClick("btnPause", () => Player.pause());
@@ -337,7 +364,9 @@ const App = {
       this.loadPhoto(event.target.files[0]);
       event.target.value = "";
     });
-    $("video").addEventListener("resize", () => this.onVideoResize());
+    document.addEventListener("visibilitychange", () => {
+      if (this.isOpen && !this.isTest && !document.hidden) this.wakeCamera(performance.now());
+    });
     ProgramView.connect();
     ProgramView.onEdit = () => {
       $("btnAccept").disabled = Photo.program.length === 0;

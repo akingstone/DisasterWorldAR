@@ -43,12 +43,11 @@ button.small { min-height: 32px; padding: 4px 10px; font-size: 13px; border-widt
 .mission-list button[aria-pressed="true"] { border-color: var(--mark); }
 
 /* ---------- AR-Ansicht ----------
-   #view hat genau die Form des Kamerabilds. Alles darin liegt deckungsgleich übereinander. */
+   Das Video selbst ist verdeckt. Sichtbar sind drei Zeichenflächen übereinander: Kamerabild, Boden, Figuren. */
 #arPage { position: fixed; inset: 0; display: flex; flex-direction: column; background: #000; }
 .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-.view { position: absolute; transition: transform .6s ease; }
-#video, #figures, #photo, #photoMarks { position: absolute; inset: 0; width: 100%; height: 100%; }
-.flat { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#picture, #ground, #figures { position: absolute; inset: 0; width: 100%; height: 100%; }
+#video { position: absolute; left: 0; top: 0; width: 160px; height: 120px; }      /* nicht ausblenden, sonst hält Safari es an */
 .info {
   position: absolute; left: 10px; top: calc(8px + env(safe-area-inset-top, 0px)); display: flex; gap: 10px; align-items: center;
   padding: 4px 4px 4px 12px; border-radius: 10px; background: #12232cd9; font-size: 13px; font-variant-numeric: tabular-nums;
@@ -58,7 +57,7 @@ button.small { min-height: 32px; padding: 4px 10px; font-size: 13px; border-widt
   background: #fff; border: 6px solid var(--accent); box-shadow: 0 0 0 4px #fff;
 }
 .bar { padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
-.bar p { margin: 0 0 6px; min-height: 1.4em; font-size: 18px; font-weight: 600; }
+.bar p { margin: 0 0 6px; height: 2.7em; line-height: 1.35; overflow-y: auto; font-size: 18px; font-weight: 600; }      /* feste Höhe, damit das Bild darüber nicht springt */
 .bar p.bad { color: var(--error); }
 .tasks { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
 .tasks .done { color: #8fe3a4; }
@@ -81,8 +80,6 @@ button.small { min-height: 32px; padding: 4px 10px; font-size: 13px; border-widt
 .die.gap { background: #5a1f1a; border: 2px dashed var(--error); }
 .die.now { border-color: var(--mark); box-shadow: 0 0 0 2px var(--mark); }
 .die.failed { border-color: var(--error); }
-
-@media (prefers-reduced-motion: reduce) { .view { transition: none; } }
 
 dialog { max-width: 720px; border: 0; border-radius: 16px; background: var(--panel); color: var(--ink); padding: 18px 20px; }
 dialog::backdrop { background: #000a; }

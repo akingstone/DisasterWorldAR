@@ -5,8 +5,8 @@ und der Roboter fährt das Programm im Kamerabild auf dem gedruckten Spielbrett 
 
 Die reine Web-Version ohne Brett liegt im Repository `DisasterWorldWeb`.
 
-**Stand 31.12.2026: erste Fassung zum Testen auf dem iPad.** Geprüft ist sie bisher nur mit nachgestellten Kamerabildern
-aus den Druckblättern, noch nicht mit einer echten Kamera.
+**Stand 01.01.2027: nach dem ersten Test auf dem iPad überarbeitet.** Die Erkennung ist an den Bildern aus diesem Test geprüft,
+die überarbeitete Fassung selbst lief noch nicht auf dem iPad.
 
 ## Auf dem iPad starten
 
@@ -33,6 +33,10 @@ Liegen alle drei Programme gleichzeitig, braucht man 26 grüne Bewegungs-Würfel
 Reserve, wenn die Zeit knapp ist: „Kurzfassung“ mit 1 Roboter und 14 Würfeln (Reihenfolge in `js/demo-mission.js`, `example`).
 
 Falls etwas schiefgeht: Falsch gelesene Würfel lassen sich antippen und ändern. **Beispiel laden** legt ein passendes Programm ohne Foto ein.
+Ein roter Rahmen zeigt einen Platz, auf dem ein Würfel ohne lesbaren Marker liegt.
+
+Damit das Bild ruhig bleibt: Das Brett soll ganz im Bild und ungefähr in der Mitte sein. Wackelt das iPad dann, hält die App das Brett auf dem Bildschirm fest.
+Echte Spielfiguren stehen den gezeichneten Robotern im Weg, für die Vorführung besser neben das Brett stellen.
 Oben links steht, wie viele Marker die Kamera gerade erkennt. **Testbild speichern** sichert das Kamerabild ohne Zeichnung.
 
 ## Am Computer testen
@@ -44,19 +48,23 @@ Das geht auch per Doppelklick auf `index.html`.
 node --test
 ```
 
-prüft die Kamera-Mathematik, das Lesen des Rasters und ob die Beispiele ihre Missionen lösen.
+prüft die Kamera-Mathematik, das Verfolgen eines gewölbten Bretts, das Lesen des Rasters und ob die Beispiele ihre Missionen lösen.
 
 ## Aufbau
 
 | Pfad | Inhalt |
 | --- | --- |
-| `js/app.js` | Ablauf der Seite, Bildschleife, Zoom auf das Brett, Knöpfe |
+| `js/app.js` | Ablauf der Seite, Bildschleife, Knöpfe |
 | `js/demo-mission.js` | Kurzfassung von Mission 1, Beispielprogramme und Liste der angebotenen Missionen |
-| `js/camera.js` | Kamera starten und beenden, Fehlertexte |
-| `js/detect.js` | Marker finden und deuten: Brett und Programmierraster |
+| `js/camera.js` | Kamera starten, wecken und beenden, Fehlertexte |
+| `js/detect.js` | Marker suchen, Programmierraster und Würfel lesen |
+| `js/track.js` | Marker genau vermessen und von Bild zu Bild verfolgen |
+| `js/pose.js` | Lage und Wölbung eines Blatts vor der Kamera |
+| `js/view.js` | Ausschnitt auf dem Bildschirm, hält das Brett ruhig |
 | `js/geometry.js` | Mathematik: Blatt → Kamerabild, dazu die Höhe über dem Blatt |
 | `js/board.js` | Wo liegt gerade welches Feld? |
 | `js/world.js` | Felder und Cluster zeichnen, wie auf den gedruckten Karten |
+| `js/mesh.js` | Legt das flach gezeichnete Brett gewölbt ins Kamerabild |
 | `js/ground.js` | Was flach auf dem Brett liegt: Weg, Blickrichtung, verbesserte Cluster |
 | `js/figures.js` | Was auf dem Brett steht: Roboter, Trümmer, Fabrik, Bäume |
 | `js/game.js`, `js/player.js` | Laufende Mission, Programm abspielen |
@@ -66,10 +74,10 @@ prüft die Kamera-Mathematik, das Lesen des Rasters und ob die Beispiele ihre Mi
 | `lib/js-aruco2/` | Bibliothek zur Marker-Erkennung (MIT-Lizenz) |
 
 ```
-camera.js  →  detect.js  →  board.js  →  ground.js, figures.js
-Kamerabild    Marker         umrechnen    zeichnen
-                                             ↑
-              shared/engine.js → player.js ──┘
+camera.js  →  detect.js, track.js  →  board.js, pose.js  →  ground.js, figures.js
+Kamerabild    Marker                  umrechnen              zeichnen
+                                                               ↑
+              shared/engine.js → player.js ────────────────────┘
 ```
 
 Fast jede Datei in `js/` legt genau ein Objekt an, das wie die Datei heißt: `Board.spot()` steht in `board.js`.
@@ -86,5 +94,5 @@ Danach hier `node --test` starten. Kommt eine neue Datei dazu, braucht auch die 
 
 ## Was noch fehlt
 
-- Test mit echtem iPad, Brett und Würfeln
+- Zweiter Test auf dem iPad mit dieser Fassung, Mission 1 mit drei Robotern
 - Missionen mit Entscheidungen ohne Würfel, Kapitel mit Spielstand, Mehrspieler

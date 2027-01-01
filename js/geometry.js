@@ -60,16 +60,6 @@ const Geometry = {
 
   /* ---------- Kamera ---------- */
 
-  /* Brennweite in Bildpunkten, geschätzt aus der Verzerrung des Blatts. null, wenn die Kamera fast senkrecht schaut. */
-  focalLength(matrix, width, height) {
-    const [a, b, , d, e, , g, h] = this.centered(matrix, width, height);
-    const [p, q] = [a * b + d * e, a * a + d * d - b * b - e * e];
-    const [r, s] = [g * h, g * g - h * h];
-    const focal = Math.sqrt(-(p * p + q * q) / (p * r + q * s));
-    const longSide = Math.max(width, height);
-    return focal > 0.55 * longSide && focal < 1.5 * longSide ? focal : null;
-  },
-
   /* Bildmitte = 0, 0 */
   centered(matrix, width, height) {
     return this.multiply([1, 0, -width / 2, 0, 1, -height / 2, 0, 0, 1], matrix);
@@ -87,9 +77,12 @@ const Geometry = {
     return { right: toImage(right), down: toImage(down), up: toImage(up), shift: toImage(shift) };
   },
 
-  /* Punkt in mm, height = Höhe über dem Blatt → Bildpunkt. depth = Entfernung von der Kamera */
-  project({ right, down, up, shift }, x, y, height = 0) {
-    const [u, v, w] = [0, 1, 2].map((i) => right[i] * x + down[i] * y + up[i] * height + shift[i]);
+  /* Punkt in mm, height = Höhe über dem Blatt → Bildpunkt. depth = Entfernung von der Kamera, lift = Wölbung des Blatts (siehe pose.js) */
+  project({ right, down, up, shift, lift }, x, y, height = 0) {
+    const z = lift ? height + lift(x, y) : height;
+    const u = right[0] * x + down[0] * y + up[0] * z + shift[0];
+    const v = right[1] * x + down[1] * y + up[1] * z + shift[1];
+    const w = right[2] * x + down[2] * y + up[2] * z + shift[2];
     return { x: u / w, y: v / w, depth: w };
   },
 

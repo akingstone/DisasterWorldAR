@@ -9,14 +9,14 @@ const Figures = {
 
   reset() { this.shown = []; },
 
-  /* seconds = Zeit seit dem letzten Bild, scale = Punkte der Zeichnung je Bildpunkt der Kamera */
-  draw(state, active, improved, reveal, seconds, scale) {
+  /* seconds = Zeit seit dem letzten Bild, view = Ausschnitt { scale, x, y }: Bildpunkt der Kamera → Punkt der Zeichnung */
+  draw(state, active, improved, reveal, seconds, view) {
     const ctx = this.canvas.getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.moveRobots(state, seconds);
+    this.moveRobots(state, seconds, improved.flatMap(({ fields }) => fields));
     if (!Board.isVisible()) return;
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
 
     const faces = [];
     const signs = [];
@@ -82,10 +82,10 @@ const Figures = {
 
   /* ---------- Roboter ---------- */
 
-  moveRobots(state, seconds) {
+  moveRobots(state, seconds, growing) {
     const share = 1 - Math.exp(-seconds * 7);
     for (const robot of state.robots) {
-      const goal = this.goal(state, robot);
+      const goal = this.goal(state, robot, growing.includes(robot.at));
       const now = this.shown[robot.id];
       if (!now) {
         this.shown[robot.id] = goal;
@@ -99,15 +99,15 @@ const Figures = {
   },
 
   /* Stehen mehrere Roboter auf einem Feld, rücken sie auseinander.
-     Nach der Mission treten sie zur Seite, schauen nach vorn und machen Platz für das, was aus dem Boden wächst. */
-  goal(state, robot) {
+     Nach der Mission schauen sie nach vorn. Wo etwas aus dem Boden wächst, machen sie Platz (stepsAside). */
+  goal(state, robot, stepsAside) {
     const { x, y } = Board.spot(robot.at);
     const here = state.robots.filter(({ at }) => at === robot.at);
     const turn = here.indexOf(robot) / here.length * 2 * Math.PI;
     const distance = here.length > 1 ? 5.5 : 0;
     const isWon = state.status === "won";
     return {
-      x: x + Math.cos(turn) * distance + (isWon ? 13 : 0), y: y + Math.sin(turn) * distance + (isWon ? 3 : 0),
+      x: x + Math.cos(turn) * distance + (stepsAside ? 13 : 0), y: y + Math.sin(turn) * distance + (stepsAside ? 3 : 0),
       angle: isWon ? this.angles.S : this.angles[robot.facing], size: here.length > 1 ? 0.7 : 1,
     };
   },
