@@ -356,6 +356,8 @@ const App = {
   },
 
   goToStep(step) {
+    // Welches Brett daliegt, weiß die App erst, wenn die Kamera es gesehen hat
+    this.steps = Table.setupSteps(Game.state, !this.isTest);
     if (step >= this.steps.length) return this.backToBoard();
     this.step = step;
     return this.showStep();

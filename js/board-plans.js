@@ -7,6 +7,6 @@
    Dann merkt die App an den Markern, welches Brett auf dem Tisch liegt. Auf dem ersten Brett der Liste läuft der Test ohne Kamera. */
 const BoardPlans = [
   { name: "A4-Blatt", width: 297, height: 210, left: 23.5, top: 30, cards: 2, markers: MarkerPlan.board },
-  // Vorschlag vom 01.01.2027. Im Marker-Plan zählt die Ecke von Feld A1, hier kommt der halbe Abstand dazu.
-  { name: "Klappbrett", width: MarkerPlan.bigBoard.width, height: MarkerPlan.bigBoard.height, left: MarkerPlan.bigBoard.mapLeft - 2.5, top: MarkerPlan.bigBoard.mapTop - 2.5, cards: 2, markers: MarkerPlan.bigBoard.markers },
+  // Von Annika am 01.01.2027 freigegeben. trays = rund um die Karte gibt es Ablagen, der Aufbau nennt sie. Im Marker-Plan zählt die Ecke von Feld A1, hier kommt der halbe Abstand dazu.
+  { name: "Klappbrett", width: MarkerPlan.bigBoard.width, height: MarkerPlan.bigBoard.height, left: MarkerPlan.bigBoard.mapLeft - 2.5, top: MarkerPlan.bigBoard.mapTop - 2.5, cards: 2, trays: true, markers: MarkerPlan.bigBoard.markers },
 ];

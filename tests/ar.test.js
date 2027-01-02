@@ -221,6 +221,17 @@ test("Aufbau von Mission 1 nennt alles, was auf den Tisch gehört", () => {
   for (const text of ["Legt die 14 Cluster-Karten", "C3 bis D4", "Trümmer auf A2", "Geröll auf D2", "Legt 2 Baumaterial auf C5", "Kim, Louis und Maisel auf C4, Blick nach Osten", "je 9 Energiesteine", "Bewegung, Aktion, Was und Bauen"]) assert.ok(all.includes(text), `${text} fehlt in: ${all}`);
 });
 
+test("Auf dem Klappbrett nennt der Aufbau auch die Ablagen", () => {
+  begin("m01");
+  Board.use(BoardPlans[1]);
+  const steps = Table.setupSteps(Game.state, true);
+  Board.use(BoardPlans[0]);
+  assert.strictEqual(steps.length, 8);
+  assert.strictEqual(steps[6].title, "Missionskarte");
+  const all = texts(steps).join(" ");
+  for (const text of ["links neben die Karte", "unten links zur Ladung", "rechts neben der Karte", "unten rechts"]) assert.ok(all.includes(text), text);
+});
+
 test("Alle angebotenen Missionen haben einen Aufbau", () => {
   for (const { id } of ArMissions) {
     begin(id);

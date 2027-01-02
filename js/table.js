@@ -45,7 +45,17 @@ const Table = {
     const mission = Missions.byId(state.missionId);
     const steps = [this.cardStep(mission), this.obstacleStep(state), this.thingStep(state), this.robotStep(state), this.energyStep(state), this.diceStep(mission, state)];
     if (hasCamera) steps.unshift({ title: "iPad aufstellen", lines: ["Stellt das iPad schräg vor das Brett.", "Passt alles, seht ihr einen gelben Rahmen um die Karte."], map: true });
-    return steps.filter(Boolean);
+    const used = steps.filter(Boolean);
+    if (!Board.plan.trays) return used;
+    used.splice(used.length - 1, 0, { title: "Missionskarte", lines: [`Legt die Karte zu „${mission.title}“ unten in die Mitte.`, "Auf den schwarz-weißen Markern darf nichts liegen."] });
+    return used.map((step) => ({ ...step, lines: [...step.lines, this.trays[step.title]].filter(Boolean) }));
+  },
+
+  /* Auf dem Klappbrett haben auch die Vorräte ihren Platz. So heißt der Satz zu einem Aufbau-Schritt. */
+  trays: {
+    "Hindernisse": "Was übrig ist, kommt links neben die Karte: Müll, Trümmer und Geröll.",
+    "Material und Marker": "Das übrige Material kommt unten links zur Ladung. Gebäude, Bäume und Leitungen liegen rechts neben der Karte.",
+    "Energie": "Die Uhr ist unten rechts, darunter liegt der Vorrat an Energiesteinen.",
   },
 
   cardStep(mission) {

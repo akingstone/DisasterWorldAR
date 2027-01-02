@@ -1,5 +1,7 @@
 # DisasterWorld AR
 
+**App öffnen: [akingstone.github.io/DisasterWorldAR](https://akingstone.github.io/DisasterWorldAR/)**
+
 iPad-Begleiter zum Brettspiel **DisasterWorld**. Gespielt wird auf dem echten Brett mit echten Figuren und Code-Würfeln. Die App
 
 1. hilft beim **Aufbau**: Schritt für Schritt, was wohin gehört,
@@ -14,7 +16,7 @@ Die reine Web-Version ohne Brett liegt im Repository `DisasterWorldWeb`.
 
 Die Kamera funktioniert nur auf einer `https://`-Seite. Der einfachste Weg ist GitHub Pages:
 im Repository unter **Settings → Pages** bei „Branch“ `main` wählen und speichern. Nach ein paar Minuten liegt die Seite unter
-`https://akingstone.github.io/DisasterWorldAR/`. Jeder Push aktualisiert sie.
+<https://akingstone.github.io/DisasterWorldAR/>. Jeder Push aktualisiert sie.
 
 ## So läuft die Vorführung
 
@@ -34,7 +36,7 @@ im Repository unter **Settings → Pages** bei „Branch“ `main` wählen und s
 
 Hilfen für Gruppen: **Tipp** zeigt den Tipp zur nächsten offenen Aufgabe, **Steht alles richtig?** zeigt auf dem Brett, wo Figuren und Marker gerade hingehören.
 
-Liegen alle drei Programme gleichzeitig, braucht man 26 grüne Bewegungs-Würfel, ein Satz hat 25. Wer nach jedem Foto abräumt, kommt mit 11 grünen aus.
+Liegen alle drei Programme gleichzeitig, braucht man 26 grüne Bewegungs-Würfel, ein Satz hat 23. Wer nach jedem Foto abräumt, kommt mit 11 grünen aus.
 Reserve, wenn die Zeit knapp ist: „Kurzfassung“ mit 1 Roboter und 14 Würfeln (Reihenfolge in `js/demo-mission.js`, `example`).
 
 Falls etwas schiefgeht: Falsch gelesene Würfel lassen sich antippen und ändern. **Mehr → Beispiel laden** legt ein passendes Programm ohne Foto ein.
@@ -66,7 +68,7 @@ prüft die Kamera-Mathematik, das Verfolgen eines gewölbten Bretts, das Lesen d
 | `js/pose.js` | Lage und Wölbung eines Blatts vor der Kamera |
 | `js/view.js` | Ausschnitt auf dem Bildschirm, hält das Brett ruhig |
 | `js/geometry.js` | Mathematik: Blatt → Kamerabild, dazu die Höhe über dem Blatt |
-| `js/board-plans.js` | Maße und Marker der Bretter: A4-Blatt und Klappbrett 43 × 43 cm (Vorschlag). Die App erkennt das Brett an seinen Markern |
+| `js/board-plans.js` | Maße und Marker der Bretter: A4-Blatt und Klappbrett 43 × 43 cm. Die App erkennt das Brett an seinen Markern |
 | `js/board.js` | Wo liegt gerade welches Feld? |
 | `js/world.js` | Felder und Cluster zeichnen, wie auf den gedruckten Karten |
 | `js/mesh.js` | Legt das flach gezeichnete Brett gewölbt ins Kamerabild |
